@@ -1,6 +1,7 @@
 import { $insertDataTransferForRichText } from "@lexical/clipboard";
 import { createRootEditorSubscription$, realmPlugin } from "@mdxeditor/editor";
 import { $addUpdateTag, $getSelection, $isRangeSelection, $isTextNode, $isLineBreakNode, COMMAND_PRIORITY_CRITICAL, PASTE_COMMAND, PASTE_TAG } from "lexical";
+import type { LexicalEditor } from "lexical";
 import { looksLikeMarkdownPaste } from "./markdownPaste";
 import { normalizeMarkdown } from "./normalize-markdown";
 
@@ -18,6 +19,16 @@ function isPastedLinkTarget(text: string): boolean {
   } catch {
     return false;
   }
+}
+
+function releaseInlineCodeFormat(editor: LexicalEditor) {
+  setTimeout(() => {
+    editor.update(() => {
+      const selection = $getSelection();
+      if (!$isRangeSelection(selection) || !selection.isCollapsed()) return;
+      if (selection.hasFormat("code")) selection.toggleFormat("code");
+    });
+  }, 0);
 }
 
 /**
@@ -47,6 +58,7 @@ export const pasteNormalizationPlugin = realmPlugin({
             if (!text) return false;
 
             const html = clipboardData.getData("text/html");
+            if (html) releaseInlineCodeFormat(editor);
 
             // Markdown-looking pastes are handled by MarkdownEditor.tsx via
             // insertMarkdown(), so the plugin only owns the plain-text fallback.
