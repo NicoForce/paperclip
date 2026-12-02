@@ -135,15 +135,34 @@ export const PAPERCLIP_HARNESS_CHECKOUT_KEY = "paperclipHarnessCheckedOut";
 export const PAPERCLIP_EXTERNAL_CHAT_EXECUTION_BOUND_KEY =
   "paperclipExternalChatExecutionBound";
 
-const MAX_INLINE_WAKE_COMMENTS = 8;
+function readPositiveIntEnv(name: string, fallback: number): number {
+  const raw = process.env[name]?.trim();
+  if (!raw) return fallback;
+  const parsed = Number(raw);
+  return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : fallback;
+}
+
+const MAX_INLINE_WAKE_COMMENTS = readPositiveIntEnv(
+  "PAPERCLIP_WAKE_MAX_COMMENTS",
+  8,
+);
 
 const MAX_INLINE_WAKE_ATTACHMENTS = 20;
 
-const MAX_INLINE_WAKE_COMMENT_BODY_CHARS = 4_000;
+const MAX_INLINE_WAKE_COMMENT_BODY_CHARS = readPositiveIntEnv(
+  "PAPERCLIP_WAKE_MAX_COMMENT_BODY_CHARS",
+  4_000,
+);
 
-const MAX_INLINE_WAKE_COMMENT_BODY_TOTAL_CHARS = 12_000;
+const MAX_INLINE_WAKE_COMMENT_BODY_TOTAL_CHARS = readPositiveIntEnv(
+  "PAPERCLIP_WAKE_MAX_COMMENT_BODY_TOTAL_CHARS",
+  12_000,
+);
 
-const MAX_INLINE_WAKE_ISSUE_DESCRIPTION_CHARS = 12_000;
+const MAX_INLINE_WAKE_ISSUE_DESCRIPTION_CHARS = readPositiveIntEnv(
+  "PAPERCLIP_WAKE_MAX_ISSUE_DESCRIPTION_CHARS",
+  12_000,
+);
 
 const MAX_AGENT_SESSION_MESSAGE_CHARS = 12_000;
 
