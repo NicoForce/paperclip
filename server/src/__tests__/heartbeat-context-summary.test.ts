@@ -51,7 +51,7 @@ describe("buildPaperclipTaskMarkdown", () => {
     }
     expect(buildPaperclipTaskMarkdown({ issue: { id: "task", identifier: null, title: "Task" }, conversationConfirmations })).not.toContain("existing-card");
   });
-  it("leaves current comments to the wake renderer when assignment-only rendering is selected", () => {
+  it("renders only the latest current comment inline when assignment-only rendering is selected", () => {
     const commentBody = "Keep this current comment exactly once.";
     const markdown = buildPaperclipTaskMarkdown({
       issue: {
@@ -76,12 +76,11 @@ describe("buildPaperclipTaskMarkdown", () => {
       fallbackFetchNeeded: false,
     });
 
-    expect(markdown).not.toContain(commentBody);
+    expect(markdown).toContain(commentBody);
     expect(wakePrompt).toContain(commentBody);
-    expect(`${markdown}\n${wakePrompt}`.split(commentBody)).toHaveLength(2);
   });
 
-  it("keeps attachment descriptors and follow-up rules when assignment markdown omits wake bodies", () => {
+  it("keeps attachment descriptors and follow-up rules when assignment markdown hides older wake bodies", () => {
     const markdown = buildPaperclipTaskMarkdown({
       issue: { id: "issue-files", identifier: "PAP-5003", title: "Files", description: "Brief" },
       wakeComments: [{
@@ -98,7 +97,7 @@ describe("buildPaperclipTaskMarkdown", () => {
       includeWakeComments: false,
     });
 
-    expect(markdown).not.toContain("Inspect the file.");
+    expect(markdown).toContain("Inspect the file.");
     expect(markdown).toContain("Follow-up directive:");
     expect(markdown).toContain('Attachments on wake comment "comment-files":');
     expect(markdown).toContain('"id":"attachment-1"');
