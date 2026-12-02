@@ -159,16 +159,14 @@ describe("heartbeat task markdown rendering", () => {
     }
   });
 
-  it("does not leave an empty latest wake comment label when bodies are hidden", () => {
+  it("always renders the latest wake comment body inline, even when older bodies are hidden", () => {
     const single = buildPaperclipTaskMarkdown({
       issue,
       includeWakeComments: false,
       wakeComments: [{ id: "comment-1", body: "Is this still working?" }],
     });
 
-    expect(single).not.toContain("Is this still working?");
-    expect(single).toContain("Latest wake comment: see the pending comments in the structured wake payload");
-    expect(single).not.toMatch(/Latest wake comment:\n/);
+    expect(single).toContain("Latest wake comment:\n```text\nIs this still working?\n```");
 
     const multiple = buildPaperclipTaskMarkdown({
       issue,
@@ -181,6 +179,7 @@ describe("heartbeat task markdown rendering", () => {
 
     expect(multiple).not.toContain("First message");
     expect(multiple).toContain("(body is in the structured wake payload)");
+    expect(multiple).toContain("Second message");
   });
 
   it("keeps a rejected plan from granting execution through an older acceptance", () => {
