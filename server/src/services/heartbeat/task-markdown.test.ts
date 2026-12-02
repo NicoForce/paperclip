@@ -159,6 +159,29 @@ describe("heartbeat task markdown rendering", () => {
     }
   });
 
+  it("always renders the latest wake comment body inline, even when older bodies are hidden", () => {
+    const single = buildPaperclipTaskMarkdown({
+      issue,
+      includeWakeComments: false,
+      wakeComments: [{ id: "comment-1", body: "Is this still working?" }],
+    });
+
+    expect(single).toContain("Latest wake comment:\n```text\nIs this still working?\n```");
+
+    const multiple = buildPaperclipTaskMarkdown({
+      issue,
+      includeWakeComments: false,
+      wakeComments: [
+        { id: "comment-1", body: "First message" },
+        { id: "comment-2", body: "Second message" },
+      ],
+    });
+
+    expect(multiple).not.toContain("First message");
+    expect(multiple).toContain("(body is in the structured wake payload)");
+    expect(multiple).toContain("Second message");
+  });
+
   it("keeps a rejected plan from granting execution through an older acceptance", () => {
     const markdown = buildPaperclipTaskMarkdown({
       issue: { ...issue, workMode: "planning" },

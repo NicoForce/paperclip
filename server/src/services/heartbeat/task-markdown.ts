@@ -335,9 +335,7 @@ export function buildPaperclipTaskMarkdown(input: {
       "Apply the latest wake comment to the current task. Later direction replaces conflicting scope; preserve other requirements and approval gates. Clarification is not approval. Reuse completed work rather than repeating it.",
       "",
       "Latest wake comment:",
-      ...(renderWakeCommentBodies
-        ? [fenceTaskText(effectiveWakeComments[0]!.body)]
-        : []),
+      fenceTaskText(effectiveWakeComments[0]!.body),
     );
     appendWakeAttachments(effectiveWakeComments[0]!);
   } else if (effectiveWakeComments.length > 1) {
@@ -352,7 +350,9 @@ export function buildPaperclipTaskMarkdown(input: {
       lines.push(
         "",
         `Wake comment ${index + 1} (${quoteTaskScalar(comment.id)}):`,
-        ...(renderWakeCommentBodies ? [fenceTaskText(comment.body)] : []),
+        ...(renderWakeCommentBodies || index === effectiveWakeComments.length - 1
+          ? [fenceTaskText(comment.body)]
+          : ["(body is in the structured wake payload)"]),
       );
       appendWakeAttachments(comment);
     }
