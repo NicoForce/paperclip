@@ -518,7 +518,7 @@ describe("buildPaperclipTaskMarkdown", () => {
     });
 
     expect(acceptedConfirmation).toContain(
-      "Implement the accepted plan on this issue when the work is small and cohesive.",
+      "Implement the accepted plan on this issue.",
     );
     expect(acceptedConfirmation).not.toContain("Make the plan only.");
   });
@@ -537,7 +537,7 @@ describe("buildPaperclipTaskMarkdown", () => {
 
     expect(acceptedConfirmation).toContain("Accepted plan directive:");
     expect(acceptedConfirmation).toContain(
-      "Implement the accepted plan on this issue when the work is small and cohesive.",
+      "Implement the accepted plan on this issue.",
     );
     expect(acceptedConfirmation).not.toContain("- Work mode: \"planning\"");
   });
@@ -645,7 +645,7 @@ describe("buildPaperclipTaskMarkdown", () => {
     });
 
     expect(commentWake).toContain("Update the plan only. Do not write code or perform implementation work.");
-    expect(commentWake).not.toContain("Create child issues from the approved plan only");
+    expect(commentWake).not.toContain("Implement the accepted plan on this issue.");
   });
 });
 

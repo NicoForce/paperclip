@@ -105,3 +105,4 @@ Dockerfile.custom.args
 
 # Content-addressed CI task results
 .turbo/
+scripts/scale-ramp/results/
