@@ -94,6 +94,17 @@ RUN --mount=type=cache,id=paperclip-pnpm-store,target=/pnpm-store \
   && rm -rf /app/node_modules/.pnpm/*musl* \
   && find /app/node_modules/.pnpm -maxdepth 4 -xtype l -delete
 
+# The 1202 server spawns worker threads via `tsx/esm/api` (agent avatars,
+# 1Password, workspace snapshots). tsx is a devDependency, so --prod omits it.
+# Add it at the top level of /app/node_modules, same version as the lockfile.
+RUN set -e; \
+  v=$(node -p "require('/app/server/package.json').devDependencies.tsx.replace(/^[^0-9]*/,'')"); \
+  mkdir /tmp/tsx && cd /tmp/tsx && npm init -y >/dev/null \
+  && npm install --no-audit --no-fund --omit=dev "tsx@${v}" \
+  && cp -an /tmp/tsx/node_modules/. /app/node_modules/ \
+  && test -f /app/node_modules/tsx/package.json \
+  && rm -rf /tmp/tsx /root/.npm
+
 # Runner image (`--target runner-artifacts`).
 #
 # The stages below build the Runner once, from its own inputs only, as a plain
