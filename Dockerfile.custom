@@ -403,6 +403,14 @@ RUN set -e; \
     rm -rf /app/packages/paperclip-runner/dist; \
   fi
 
+# Split /app so node_modules is never duplicated across layers. `COPY --exclude`
+# is ignored by some podman/buildah versions, which doubled node_modules.
+FROM scratch AS app-modules
+COPY --from=app /app/node_modules /app/node_modules
+
+FROM app AS app-rest
+RUN rm -rf /app/node_modules
+
 # Remote OpenCode and ACPX runs require a controller-owned provider pack to
 # verify the sandbox installation or stage matching assets. Ship it in the
 # standard image so downstream Cloud compositions inherit the same artifacts.
@@ -537,8 +545,8 @@ RUN gosu node tailscale version && gosu node tailscaled --version
 COPY scripts/docker-entrypoint.sh /usr/local/bin/
 RUN chmod +x /usr/local/bin/docker-entrypoint.sh
 
-COPY --chown=node:node --from=app /app/node_modules /app/node_modules
-COPY --chown=node:node --exclude=node_modules --from=app /app /app
+COPY --chown=node:node --from=app-modules /app/node_modules /app/node_modules
+COPY --chown=node:node --from=app-rest /app /app
 
 # Large provider binaries first, linked so the layer does not depend on the
 # per-commit /app layer above; then the small per-commit remainder of the pack.
