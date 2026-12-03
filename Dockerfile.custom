@@ -213,6 +213,11 @@ ARG PAPERCLIP_BUILD_COMMIT=""
 # runs this stage inline, with PAPERCLIP_BUILD_COMMIT, builds the same Runner
 # but must not claim to be this image.
 ARG PAPERCLIP_RUNNER_IMAGE_PUBLICATION=""
+# Set to false to skip building the provider pack (the ~2.5 GB of provider
+# binaries and their transport archives). The daemon and the Runner build
+# still run: the server vendors them. Matches the INCLUDE_PROVIDER_PACK
+# argument of `runner-provider-pack`.
+ARG INCLUDE_PROVIDER_PACK=false
 # One layer: the install tree and the pnpm store are removed before the layer
 # is committed, and the pack is granted a+rX in the layer that writes it. A
 # `chmod -R` in a later layer stores every changed file a second time.
@@ -237,6 +242,7 @@ ARG PAPERCLIP_RUNNER_IMAGE_PUBLICATION=""
 # with the Runner's source, so they stay with the content that does.
 RUN set -eu; \
     revision="${PAPERCLIP_RUNNER_SOURCE_REVISION:-${PAPERCLIP_BUILD_COMMIT}}"; \
+    if [ "${INCLUDE_PROVIDER_PACK}" != "true" ]; then revision=""; fi; \
     publication="${PAPERCLIP_RUNNER_IMAGE_PUBLICATION}"; \
     case "$publication" in ""|1) ;; *) echo "ERROR: PAPERCLIP_RUNNER_IMAGE_PUBLICATION must be 1 or unset" >&2; exit 1 ;; esac; \
     if [ -n "$publication" ] && [ -z "$revision" ]; then echo "ERROR: a publication build needs PAPERCLIP_RUNNER_SOURCE_REVISION" >&2; exit 1; fi; \
@@ -277,8 +283,10 @@ RUN set -eu; \
     fi; \
     /out/paperclip-runnerd --build-metadata > /dev/null; \
     cd /out; \
-    find provider-pack -path provider-pack/dist -prune -o -type f -size +1048575c \
-      -exec sh -c 'mkdir -p "/out-large/$(dirname "$1")" && mv "$1" "/out-large/$1"' _ {} \; ; \
+    if [ -d provider-pack ]; then \
+      find provider-pack -path provider-pack/dist -prune -o -type f -size +1048575c \
+        -exec sh -c 'mkdir -p "/out-large/$(dirname "$1")" && mv "$1" "/out-large/$1"' _ {} \; ; \
+    fi; \
     if [ -f provider-pack.archive.json ]; then \
       mkdir -p /out-archives/provider-pack.archives /out-transport; \
       node -e 'for (const [index, file] of require("/out/provider-pack.archive.json").files.entries()) if (!file.path.startsWith("dist/")) console.log(index)' > /tmp/stable-archives; \
