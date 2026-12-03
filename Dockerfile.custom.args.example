@@ -9,6 +9,7 @@
 #   cursor:   INCLUDE_CURSOR_SDK=true
 # Legacy local adapters use global CLIs from PATH: INSTALL_CODEX_CLI / INSTALL_OPENCODE_CLI.
 # INCLUDE_EMBEDDED_POSTGRES=false requires external DATABASE_URL at runtime (not build time).
+INCLUDE_PROVIDER_PACK=false
 INSTALL_CODEX_CLI=false
 INSTALL_OPENCODE_CLI=true
 # latest = track newest at build time; pin (e.g. 1.19.5) for reproducible builds
