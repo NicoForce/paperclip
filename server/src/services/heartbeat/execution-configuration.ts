@@ -36,7 +36,7 @@ import type { createHeartbeatLifecycle } from "./run-lifecycle.js";
 import { createHeartbeatPreparationTiming } from "./preparation-timing.js";
 import { mcpAppViewsService, renderMcpAppRunContext } from "../mcp-app-views.js";
 import {
-  ConfigurationIncompleteFailure, applyRunScopedMentionedSkillKeys, resolveExecutionRunAdapterConfig,
+  ConfigurationIncompleteFailure, MANAGED_GITHUB_TOKEN_KEYS, applyRunScopedMentionedSkillKeys, resolveExecutionRunAdapterConfig,
   resolveRunScopedMentionedSkillKeys, type createHeartbeatRunPreparation, type resolveAcceptedPlanWakeRoutingDecision,
 } from "./run-preparation.js";
 import { buildExecutionWorkspaceConfigSnapshot, stripWorkspaceRuntimeFromExecutionRunConfig } from "./workspaces.js";
@@ -202,10 +202,13 @@ export async function prepareHeartbeatExecutionConfiguration(db: Db, input: Hear
       selectedEnvironmentForConfig?.driver ?? "local",
     );
 
+  const allowLegacyGitHubTokens =
+    trustPreset.kind === "standard";
+
   const { resolvedConfig, configuredTaskEnvironment, secretKeys, secretManifest } =
     await time("configuration_secrets", () => resolveExecutionRunAdapterConfig({
       managedAiCredentials: Boolean(aiBinding),
-      managedGitHubCredentials: !useHostGitHub,
+      managedGitHubCredentials: !useHostGitHub && !allowLegacyGitHubTokens,
       companyId: agent.companyId,
       agentId: agent.id,
       adapterType: agent.adapterType,
@@ -479,6 +482,11 @@ export async function prepareHeartbeatExecutionConfiguration(db: Db, input: Hear
   return {
     prepared: true as const,
     mergedConfig, configSnapshot, runScopedMentionedSkillKeys, githubSelection, useHostGitHub,
+    legacyGitHubToken: !useHostGitHub && allowLegacyGitHubTokens &&
+      [...MANAGED_GITHUB_TOKEN_KEYS].some((key) => {
+        const value = parseObject(resolvedConfig.env)[key];
+        return typeof value === "string" && value.trim().length > 0;
+      }),
     resolvedConfig, configuredTaskEnvironment, secretKeys, secretManifest,
     runtimeSkillEntries, nativeRunnerPreparationSpans, runtimeConfig, agentIdentity, observability,
   };
