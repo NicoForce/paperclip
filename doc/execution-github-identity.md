@@ -136,6 +136,8 @@ settles all started uploads before startup rejects; later files and the final
 permission step do not start. This changes startup scheduling, not credentials
 or callback transport selection.
 
+Standard-trust runs without a managed GitHub identity keep legacy `GH_TOKEN`, `GITHUB_TOKEN` and `PAPERCLIP_GIT_TOKEN` bindings, skip the managed launchers, and commit under the host Git identity. Low-trust runs and runs with a managed identity still strip them.
+
 Scripts that previously read a persistent `GH_TOKEN` must use managed `git`, `gh`, or GitHub gateway tools. Managed execution skips legacy GitHub token bindings in agent, environment, project, and routine configuration before secret preflight. Configure personal or dedicated access through the GitHub connection instead. Directly invoking an unmanaged executable or retaining a token obtained during an earlier invocation is outside the managed invocation contract.
 
 ## Legacy hosts and networking

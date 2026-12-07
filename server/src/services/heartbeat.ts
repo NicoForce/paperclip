@@ -2917,7 +2917,7 @@ export function heartbeatService(
       }));
       if (!executionConfiguration.prepared) return;
       let { mergedConfig, configSnapshot } = executionConfiguration;
-      const { runScopedMentionedSkillKeys, githubSelection, useHostGitHub,
+      const { runScopedMentionedSkillKeys, githubSelection, useHostGitHub, legacyGitHubToken,
         resolvedConfig, configuredTaskEnvironment, secretKeys, secretManifest,
         runtimeSkillEntries, nativeRunnerPreparationSpans, agentIdentity, observability,
       } = executionConfiguration;
@@ -3257,7 +3257,7 @@ export function heartbeatService(
       runtimeConfig = { ...runtimeConfig, env: gitExecutionEnv };
       for (const key of MANAGED_GITHUB_TOKEN_KEYS) secretKeys.add(key);
       context.githubAuthenticationMode = useHostGitHub ? "host" : "managed";
-      if (!useHostGitHub && !providerApiPlacement) {
+      if (!useHostGitHub && !legacyGitHubToken && !providerApiPlacement) {
         const githubLaunchers = await timePreparation("github_launchers", () => prepareHeartbeatGitHubLaunchers({
           native: agent.adapterType === "paperclip_runner",
           githubConfigured: githubSelection.configured,
@@ -3722,6 +3722,7 @@ export function heartbeatService(
             managedAiRuntime,
             runtimeEnv,
             useHostGitHub,
+            legacyGitHubToken,
             githubSelection,
           },
           session: {
