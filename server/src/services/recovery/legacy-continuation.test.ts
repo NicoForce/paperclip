@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { decideLegacyContinuation, legacyDispositionEpisode, type LegacyContinuationInput } from "./legacy-continuation.js";
+import { decideLegacyContinuation, isCommentDrivenLegacyRun, legacyDispositionEpisode, type LegacyContinuationInput } from "./legacy-continuation.js";
 const input: LegacyContinuationInput = {
   run: { id: "run", companyId: "company", agentId: "agent", status: "succeeded", runtimeMode: "legacy" },
   issue: { id: "issue", companyId: "company", status: "in_progress", assigneeAgentId: "agent" },
@@ -17,7 +17,7 @@ describe("legacy continuation authority", () => {
   it.each(["failed", "cancelled", "interrupted", "timed_out", "running"])("does not convert a %s process into repair", status => {
     expect(decideLegacyContinuation({ ...input, run: { ...input.run, status } }).kind).toBe("skip");
   });
-  it.each(["stopped", "paused", "budgetBlocked", "pendingWait", "activeExecution", "ownedLifecycle", "conversation"] as const)("preserves %s", gate => {
+  it.each(["stopped", "paused", "budgetBlocked", "pendingWait", "activeExecution", "ownedLifecycle", "conversation", "commentDriven"] as const)("preserves %s", gate => {
     expect(decideLegacyContinuation({ ...input, gates: { ...input.gates, [gate]: true } }).kind).toBe("skip");
   });
   it.each(["paused", "terminated", "pending_approval"])("does not repair with a %s agent", status => {
@@ -45,6 +45,20 @@ describe("legacy continuation authority", () => {
   it("keeps replay identity stable while a genuinely new episode gets its own identity", () => {
     expect(decideLegacyContinuation(structuredClone(input))).toEqual(decideLegacyContinuation(input));
     expect(decideLegacyContinuation({ ...input, episode: { ...input.episode, id: "new-authorized-run" } })).not.toEqual(decideLegacyContinuation(input));
+  });
+  it.each(["issue_commented", "issue_comment_mentioned", "issue_reopened_via_comment"])("treats %s wake as comment-driven", wakeReason => {
+    expect(isCommentDrivenLegacyRun({ contextSnapshot: { wakeReason } })).toBe(true);
+  });
+  it("treats a wake carrying a comment id as comment-driven", () => {
+    expect(isCommentDrivenLegacyRun({ contextSnapshot: { wakeReason: "issue_assigned", wakeCommentId: "c1" } })).toBe(true);
+  });
+  it("does not treat assignment or repair wakes as comment-driven", () => {
+    expect(isCommentDrivenLegacyRun({ contextSnapshot: { wakeReason: "issue_assigned" } })).toBe(false);
+    expect(isCommentDrivenLegacyRun({ contextSnapshot: { wakeReason: "issue_disposition_repair" } })).toBe(false);
+    expect(isCommentDrivenLegacyRun({})).toBe(false);
+  });
+  it("skips repair for a comment-driven answer-only run", () => {
+    expect(decideLegacyContinuation({ ...input, gates: { ...input.gates, commentDriven: true } })).toEqual({ kind: "skip", reason: "comment_driven" });
   });
   it("leaves native finalization to its own authority", () => {
     expect(decideLegacyContinuation({ ...input, run: { ...input.run, runtimeMode: "native" } }).kind).toBe("skip");

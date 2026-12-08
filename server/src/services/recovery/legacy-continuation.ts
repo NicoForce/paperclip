@@ -15,6 +15,7 @@ export interface LegacyContinuationInput {
     ownedLifecycle: boolean;
     conversation: boolean;
     agentInvokable: boolean;
+    commentDriven?: boolean;
   };
 }
 export interface LegacyDispositionEpisode {
@@ -34,6 +35,18 @@ function record(value: unknown): Record<string, unknown> {
 }
 function count(value: unknown) {
   return typeof value === "number" && Number.isFinite(value) ? Math.max(0, Math.floor(value)) : 0;
+}
+const COMMENT_DRIVEN_WAKE_REASONS = new Set([
+  "issue_commented",
+  "issue_comment_mentioned",
+  "issue_reopened_via_comment",
+]);
+/** A run woken by a comment answers that comment; a reply alone is a valid outcome, not a missing disposition. */
+export function isCommentDrivenLegacyRun(run: { contextSnapshot?: unknown }) {
+  const context = record(run.contextSnapshot);
+  const wakeReason = context.wakeReason;
+  return (typeof wakeReason === "string" && COMMENT_DRIVEN_WAKE_REASONS.has(wakeReason)) ||
+    (typeof context.wakeCommentId === "string" && context.wakeCommentId.length > 0);
 }
 export function legacyDispositionEpisode(run: {
   id: string;
@@ -74,6 +87,7 @@ export function decideLegacyContinuation(input: LegacyContinuationInput):
     [gates.budgetBlocked, "budget_blocked"], [gates.pendingWait, "durable_wait"],
     [gates.activeExecution, "existing_execution"], [gates.ownedLifecycle, "owned_lifecycle"],
     [gates.conversation, "conversation"],
+    [gates.commentDriven === true, "comment_driven"],
     [!gates.agentInvokable || ["paused", "terminated", "pending_approval"].includes(agent.status), "agent_not_invokable"],
   ] as const) if (blocked) return { kind: "skip", reason };
   if (episode.attempt >= episode.maxAttempts) return { kind: "exhausted", attempt: episode.attempt, maxAttempts: episode.maxAttempts };
