@@ -56,63 +56,63 @@
       "expectedMockState": "runtime_decision_record"
     },
     {
-      "id": "skill:skills/paperclip/SKILL.md:117",
+      "id": "skill:skills/paperclip/SKILL.md:119",
       "kind": "skill_heading",
-      "sourceAnchor": "skills/paperclip/SKILL.md#L117:generated-artifacts-and-work-products",
+      "sourceAnchor": "skills/paperclip/SKILL.md#L119:generated-artifacts-and-work-products",
       "heading": "Generated Artifacts and Work Products",
       "primaryDisposition": "always_agent_tool",
       "semanticOperation": "register_deliverable",
       "expectedMockState": "operation_result"
     },
     {
-      "id": "skill:skills/paperclip/SKILL.md:158",
+      "id": "skill:skills/paperclip/SKILL.md:160",
       "kind": "skill_heading",
-      "sourceAnchor": "skills/paperclip/SKILL.md#L158:status-quick-guide",
+      "sourceAnchor": "skills/paperclip/SKILL.md#L160:status-quick-guide",
       "heading": "Status Quick Guide",
       "primaryDisposition": "control_plane_owned",
       "semanticOperation": "runtime_reconciliation",
       "expectedMockState": "runtime_decision_record"
     },
     {
-      "id": "skill:skills/paperclip/SKILL.md:170",
+      "id": "skill:skills/paperclip/SKILL.md:172",
       "kind": "skill_heading",
-      "sourceAnchor": "skills/paperclip/SKILL.md#L170:reference-index-load-on-demand",
+      "sourceAnchor": "skills/paperclip/SKILL.md#L172:reference-index-load-on-demand",
       "heading": "Reference index (load on demand)",
       "primaryDisposition": "control_plane_owned",
       "semanticOperation": "runtime_reconciliation",
       "expectedMockState": "runtime_decision_record"
     },
     {
-      "id": "skill:skills/paperclip/SKILL.md:179",
+      "id": "skill:skills/paperclip/SKILL.md:181",
       "kind": "skill_heading",
-      "sourceAnchor": "skills/paperclip/SKILL.md#L179:critical-rules",
+      "sourceAnchor": "skills/paperclip/SKILL.md#L181:critical-rules",
       "heading": "Critical Rules",
       "primaryDisposition": "control_plane_owned",
       "semanticOperation": "runtime_reconciliation",
       "expectedMockState": "runtime_decision_record"
     },
     {
-      "id": "skill:skills/paperclip/SKILL.md:196",
+      "id": "skill:skills/paperclip/SKILL.md:198",
       "kind": "skill_heading",
-      "sourceAnchor": "skills/paperclip/SKILL.md#L196:comment-style-required",
+      "sourceAnchor": "skills/paperclip/SKILL.md#L198:comment-style-required",
       "heading": "Comment Style (Required)",
       "primaryDisposition": "always_agent_tool",
       "semanticOperation": "report_progress",
       "expectedMockState": "operation_result"
     },
     {
-      "id": "skill:skills/paperclip/SKILL.md:232",
+      "id": "skill:skills/paperclip/SKILL.md:234",
       "kind": "skill_heading",
-      "sourceAnchor": "skills/paperclip/SKILL.md#L232:update",
+      "sourceAnchor": "skills/paperclip/SKILL.md#L234:update",
       "heading": "Update",
       "primaryDisposition": "control_plane_owned",
       "semanticOperation": "runtime_reconciliation",
       "expectedMockState": "runtime_decision_record"
     },
     {
-      "id": "skill:skills/paperclip/SKILL.md:242",
+      "id": "skill:skills/paperclip/SKILL.md:244",
       "kind": "skill_heading",
-      "sourceAnchor": "skills/paperclip/SKILL.md#L242:key-endpoints-hot-routes",
+      "sourceAnchor": "skills/paperclip/SKILL.md#L244:key-endpoints-hot-routes",
       "heading": "Key Endpoints (Hot Routes)",
       "primaryDisposition": "control_plane_owned",
       "semanticOperation": "runtime_reconciliation",

@@ -16,6 +16,7 @@ import { isGitHubDotCom } from "./github-fetch.js";
 import { githubBotRequest } from "./chat-github-client.js";
 import { secretService } from "./secrets.js";
 import { toolAccessService } from "./tool-access.js";
+import { sharedAgentGrantIds } from "./tool-access/connections/agent-grant.js";
 
 /**
  * Server-side git credentials for managed project checkouts and execution-workspace base
@@ -395,12 +396,18 @@ export async function resolveManagedGitHubIdentitySelection(
     eq(toolConnectionInstalls.companyId, companyId),
     inArray(toolConnectionInstalls.connectionId, connectionIds),
   ));
-  const eligibleConnectionIds = new Set(githubConnections.filter((connection) => installs.some((install) =>
-    install.connectionId === connection.id && (
-      (install.targetType === "company" && install.targetId === companyId)
-      || (install.targetType === "agent" && install.targetId === context.agentId)
-    )
-  )).map((connection) => connection.id));
+  const sharedGrants = context.agentId
+    ? await sharedAgentGrantIds(db, companyId, context.agentId, githubConnections
+      .filter((connection) => connection.credentialPolicy === "per_agent").map((connection) => connection.id))
+    : new Map<string, string>();
+  const sharedConnectionIds = new Set(sharedGrants.values());
+  const eligibleConnectionIds = new Set(githubConnections.filter((connection) => sharedConnectionIds.has(connection.id)
+    || installs.some((install) =>
+      install.connectionId === connection.id && (
+        (install.targetType === "company" && install.targetId === companyId)
+        || (install.targetType === "agent" && install.targetId === context.agentId)
+      )
+    )).map((connection) => connection.id));
   // A GitHub connection installed only for another agent is not configured for
   // this run. Treating the company-wide connection as configured here would
   // make unrelated agents fail before their adapter starts and would also
@@ -414,9 +421,16 @@ export async function resolveManagedGitHubIdentitySelection(
       ? or(eq(connectionGrants.kind, "agent"), eq(connectionGrants.kind, "user"), eq(connectionGrants.kind, "organization"))
       : or(eq(connectionGrants.kind, "agent"), eq(connectionGrants.kind, "user")),
   ));
-  const dedicated = context.agentId
+  const ownDedicated = context.agentId
     ? grants.filter((grant) => grant.kind === "agent" && grant.subjectAgentId === context.agentId)
     : [];
+  const sharedDedicated = ownDedicated.length > 0 || !context.agentId
+    ? []
+    : grants.filter((grant) => grant.kind === "agent" && sharedGrants.has(grant.id));
+  const liveSharedDedicated = sharedDedicated.filter((grant) => grant.status === "active");
+  const dedicated = ownDedicated.length > 0
+    ? ownDedicated
+    : liveSharedDedicated.length > 0 ? liveSharedDedicated : sharedDedicated;
   // Connections are already restricted above to the owner-selected install
   // targets. Within that consent boundary the server-resolved responsible user
   // is authoritative; standing delegation is only an ownerless-run fallback.

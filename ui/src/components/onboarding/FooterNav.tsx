@@ -22,6 +22,7 @@ export type FooterPrimaryIcon = "arrow" | "spinner" | "none";
  * `CTA_WIDTH` and `CTA_LABEL_*` for why the two halves are timed apart.
  */
 export function FooterNav({
+  compact = false,
   onBack,
   primaryLabel,
   primaryDisabled,
@@ -32,6 +33,7 @@ export function FooterNav({
   onSkip,
   skipLabel = "Skip for now",
 }: {
+  compact?: boolean;
   onBack?: () => void;
   primaryLabel: string;
   primaryDisabled?: boolean;
@@ -53,7 +55,7 @@ export function FooterNav({
   const icon: FooterPrimaryIcon = primaryIcon ?? (loading ? "spinner" : "arrow");
 
   return (
-    <div className="flex items-center justify-between pt-9">
+    <div className={`flex items-center justify-between motion-safe:transition-[padding-top] motion-safe:duration-200 ${compact ? "pt-4.5" : "pt-9"}`}>
       {onBack ? (
         // Same size as the primary, not a tier down. Back is ghost until you
         // point at it, and a shorter pill made the hover surface read as a
