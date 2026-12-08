@@ -12496,7 +12496,7 @@ export function createToolGatewayService(
       projectId?: string | null;
     }): Promise<Set<string>> {
       if (input.connectionIds.length === 0) return new Set();
-      const tools = await connectedMcpToolsForCompany(input.companyId, input.connectionIds);
+      const tools = await connectedMcpToolsForCompany(input.companyId, { connectionIds: new Set(input.connectionIds) });
       const decisions = await decideToolsForListing(tools, (tool) =>
         policyInputForAgentTool({
           companyId: input.companyId,
