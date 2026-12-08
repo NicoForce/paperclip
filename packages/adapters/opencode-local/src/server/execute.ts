@@ -522,9 +522,12 @@ export async function execute(ctx: AdapterExecutionContext): Promise<AdapterExec
         runtimeSessionId.length > 0 &&
         (runtimeSessionCwd.length === 0 || path.resolve(runtimeSessionCwd) === path.resolve(effectiveExecutionCwd)) &&
         adapterExecutionTargetSessionMatches(runtimeRemoteExecution, runtimeExecutionTarget);
-      const managedEphemeralHome = /(^|[\\/])paperclip-ai-[^\\/]+$/.test(
-        String(preparedRuntimeConfig.env.HOME ?? ""),
-      );
+      const managedHome = String(preparedRuntimeConfig.env.HOME ?? "");
+      const managedDataHome = String(preparedRuntimeConfig.env.XDG_DATA_HOME ?? "");
+      const managedEphemeralHome =
+        /(^|[\\/])paperclip-ai-[^\\/]+$/.test(managedHome) &&
+        (managedDataHome.length === 0 ||
+          path.resolve(managedDataHome).startsWith(path.resolve(managedHome) + path.sep));
       const sessionId = canResumeSession && !managedEphemeralHome ? runtimeSessionId : null;
       if (executionTargetIsRemote && runtimeSessionId && !canResumeSession) {
         await onLog(

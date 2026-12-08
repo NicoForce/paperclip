@@ -8,6 +8,7 @@ import { HttpError, unprocessable } from "../errors.js";
 import { mkdtemp, mkdir, writeFile, readFile, realpath, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { resolvePaperclipInstanceRoot } from "../home-paths.js";
 import { and, eq } from "drizzle-orm";
 import { type Db, companySecrets, connectionGrants } from "@paperclipai/db";
 import {
@@ -222,6 +223,7 @@ export async function prepareManagedAiRuntime(
     allowUninstalledPersonal?: boolean;
     allowUninstalledShared?: boolean;
     allowLegacyValidation?: boolean;
+    sessionDataKey?: string | null;
     config: Record<string, unknown>;
   },
 ) {
@@ -261,6 +263,7 @@ export async function prepareManagedAiRuntime(
     selection.attribution.method === "subscription" &&
     input.binding.provider !== "anthropic";
   let home: string | undefined;
+  let persistentDataHome: string | undefined;
   let releaseCredentialHome: (() => void) | undefined;
   try {
     const selectedGrantId = selection.grant.id;
@@ -318,11 +321,23 @@ export async function prepareManagedAiRuntime(
     if (harness === "antigravity_runtime") home = await realpath(home);
     const providerHome = path.join(home, "provider");
     await mkdir(providerHome, { mode: 0o700 });
+    if (harness === "opencode_local" && input.sessionDataKey) {
+      persistentDataHome = path.join(
+        resolvePaperclipInstanceRoot(),
+        "ai-session-data",
+        input.companyId,
+        input.agentId,
+        selection.grant.id,
+        createHash("sha256").update(input.sessionDataKey).digest("hex").slice(0, 32),
+      );
+      await mkdir(persistentDataHome, { recursive: true, mode: 0o700 });
+    }
     if (retainedCleanupScope) releaseCredentialHome = bindRetainedAiCredentialHome(providerHome, retainedCleanupScope);
     const env: Record<string, unknown> = {
       ...stripAiAuthBindings(input.config.env),
       ...Object.fromEntries(AI_AUTH_ENV_KEYS.map((key) => [key, ""])),
       ...managedAiHomeEnvironment(home),
+      ...(persistentDataHome ? { XDG_DATA_HOME: persistentDataHome } : {}),
       ...(input.binding.provider === "github" ? { GH_TOKEN: "", GITHUB_TOKEN: "" } : {}),
     };
     const capability =
@@ -412,6 +427,9 @@ export async function prepareManagedAiRuntime(
     let removalOnly = false;
     let deferredWriteback: { cause: unknown } | undefined;
     const removeHome = async () => {
+      if (persistentDataHome) {
+        await rm(path.join(persistentDataHome, "opencode", "auth.json"), { force: true });
+      }
       if (home) await rm(home, { recursive: true, force: true });
       homeRemoved = true;
       releaseCredentialHome?.();
@@ -606,6 +624,7 @@ export async function prepareManagedAiRuntime(
       cleanup: cleanupRuntime,
     };
   } catch (error) {
+    if (persistentDataHome) await rm(path.join(persistentDataHome, "opencode", "auth.json"), { force: true });
     if (home) await rm(home, { recursive: true, force: true });
     releaseCredentialHome?.();
     throw error;
