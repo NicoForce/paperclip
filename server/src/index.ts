@@ -146,6 +146,7 @@ import { drainHttpRequestWork } from "./middleware/idle-admission.js";
 import { initializeCloudRuntimeConfig } from "./services/cloud-runtime-config.js";
 import { loadCloudBootstrapConfig, loadConfig, type Config } from "./config.js";
 import { logger } from "./middleware/logger.js";
+import { aiSessionDataRetentionService } from "./services/ai-session-data-retention.js";
 import { startEventLoopStallMonitor } from "./event-loop-stall-monitor.js";
 import { setStartupQueuedRunPassPending, setStartupRecoveryPhase } from "./startup-recovery-state.js";
 import { startupTimeline } from "./startup-timeline.js";
@@ -1452,6 +1453,36 @@ async function startServerWithDatabaseTeardown(
     () => !heartbeatSchedulerStopped && !isIdleTaskDrainActive() && !isWarmStandby());
   trackHeartbeatSchedulerWork(providerTraceRetentionWork.ready);
   server.on("close", providerTraceRetentionWork.stop);
+  const aiSessionDataRetentionDryRun = process.env.PAPERCLIP_AI_SESSION_DATA_RETENTION_DRY_RUN !== "false";
+  const aiSessionDataRetention = aiSessionDataRetentionService(db as any, {
+    maxAgeMs: Math.max(1, Number(process.env.PAPERCLIP_AI_SESSION_DATA_RETENTION_DAYS) || 14) * 24 * 60 * 60 * 1000,
+    dryRun: aiSessionDataRetentionDryRun,
+    shouldContinue: () => !heartbeatSchedulerStopped && !isIdleTaskDrainActive() && !isWarmStandby(),
+    onRemove: (dir, reason) => logger.info({ dir, reason, dryRun: aiSessionDataRetentionDryRun }, "ai session data retention"),
+  });
+  let aiSessionDataRetentionInFlight = false;
+  const sweepAiSessionData = () => {
+    if (aiSessionDataRetentionInFlight || isIdleTaskDrainActive() || heartbeatSchedulerStopped || isWarmStandby()) return;
+    aiSessionDataRetentionInFlight = true;
+    trackHeartbeatSchedulerWork(aiSessionDataRetention.tick()
+      .then((result) => {
+        if (result.removed > 0 || result.failed > 0) {
+          logger.info({ ...result, dryRun: aiSessionDataRetentionDryRun }, "ai session data retention sweep");
+        }
+      })
+      .catch((err) => {
+        logger.error({ err }, "ai session data retention failed");
+      })
+      .finally(() => { aiSessionDataRetentionInFlight = false; }));
+  };
+  const aiSessionDataRetentionInterval = setInterval(sweepAiSessionData, 6 * 60 * 60 * 1000);
+  aiSessionDataRetentionInterval.unref?.();
+  const aiSessionDataRetentionStartup = setTimeout(sweepAiSessionData, 5 * 60 * 1000);
+  aiSessionDataRetentionStartup.unref?.();
+  server.on("close", () => {
+    clearInterval(aiSessionDataRetentionInterval);
+    clearTimeout(aiSessionDataRetentionStartup);
+  });
   const toolConnectionContentDeletionWork = registerToolConnectionContentDeletionWork(db, deliveryWork,
     () => !heartbeatSchedulerStopped && !isWarmStandby());
   trackHeartbeatSchedulerWork(toolConnectionContentDeletionWork.ready);

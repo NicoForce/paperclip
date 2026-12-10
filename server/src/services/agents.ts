@@ -8,6 +8,8 @@ import { agents, agentConfigRevisions, agentApiKeys, heartbeatRuns } from "@pape
 import { isUuidLike, normalizeAgentApiKeyScope, normalizeAgentUrlKey, type AgentApiKeyScope } from "@paperclipai/shared";
 
 import { conflict, notFound, unprocessable } from "../errors.js";
+import { removeAiSessionDataForAgent } from "./ai-session-data-retention.js";
+import { logger } from "../middleware/logger.js";
 
 import { preserveAgentInteractionPermissions } from "../lib/agent-interaction-permissions.js";
 import { normalizeAgentPermissions } from "../lib/agent-permissions.js";
@@ -289,7 +291,15 @@ export function agentService(db: Db, budgetHooks: BudgetServiceHooks = {}) {
       return { agent: null, ambiguous: false } as const;
     },
     update: updateAgent,
-    remove: (id: string) => createAgentLifecycle(db, budgetHooks).purgeAgent(id),
+    remove: async (id: string) => {
+      const removed = await createAgentLifecycle(db, budgetHooks).purgeAgent(id);
+      if (removed) {
+        await removeAiSessionDataForAgent(removed.companyId, removed.id).catch((err) => {
+          logger.warn({ err, agentId: removed.id }, "failed to remove AI session data for deleted agent");
+        });
+      }
+      return removed;
+    },
     clearError: (id: string) => createAgentLifecycle(db, budgetHooks).clearError(id),
   };
 }
