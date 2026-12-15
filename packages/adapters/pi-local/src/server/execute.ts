@@ -339,7 +339,10 @@ export async function execute(ctx: AdapterExecutionContext): Promise<AdapterExec
   // Materialize custom Pi providers (PAPERCLIP_PI_PROVIDERS) into a managed
   // PI_CODING_AGENT_DIR before runtimeEnv is computed, so both local validation
   // and the spawned Pi process resolve models against the managed models.json.
-  const preparedRuntimeConfig = await preparePiRuntimeConfig({ env });
+  const preparedRuntimeConfig = await preparePiRuntimeConfig({
+    env,
+    runtimeMcpServers: ctx.runtimeMcp?.getServers() ?? [],
+  });
   const localAgentConfigDir = preparedRuntimeConfig.agentConfigDir ?? "";
   if (localAgentConfigDir) {
     env.PI_CODING_AGENT_DIR = localAgentConfigDir;
@@ -689,7 +692,9 @@ export async function execute(ctx: AdapterExecutionContext): Promise<AdapterExec
         if (modelId) args.push("--model", modelId);
         if (thinking) args.push("--thinking", thinking);
 
-        args.push("--tools", "read,bash,edit,write,grep,find,ls");
+        // Plain `--tools` names replace the whole selection. `codemode` must be listed
+        // or Pi never registers it and MCP tools (default exposure `codemode`) are unreachable.
+        args.push("--tools", "read,bash,edit,write,grep,find,ls,codemode");
         args.push("--session", sessionFile);
         args.push("--skill", remoteSkillsDir ?? PI_AGENT_SKILLS_DIR);
 

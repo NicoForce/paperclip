@@ -519,6 +519,7 @@ ARG USER_GID=1000
 ARG CLI_TOOLS_CACHE_EPOCH=""
 ARG INSTALL_CODEX_CLI=true
 ARG INSTALL_OPENCODE_CLI=true
+ARG INSTALL_PI_CLI=true
 ARG OPENCODE_VERSION=latest
 # opencode-ai ships linux-x64 and a -baseline (no-AVX2) binary, ~205M each.
 # Drop the baseline on any CPU with AVX2; set true only if opencode crashes with SIGILL.
@@ -540,6 +541,12 @@ RUN echo "cli-tools-epoch: ${CLI_TOOLS_CACHE_EPOCH}" \
     && if [ "${INCLUDE_GLOBAL_OPENCODE_BASELINE}" != "true" ]; then \
       rm -rf "$(npm root -g)"/opencode-ai/node_modules/opencode-linux-*-baseline "$(npm root -g)"/opencode-ai/node_modules/opencode-linux-*-musl; \
     fi \
+    && npm cache clean --force \
+    && rm -rf /root/.npm /root/.cache; \
+  fi
+RUN echo "cli-tools-epoch: ${CLI_TOOLS_CACHE_EPOCH}" \
+  && if [ "${INSTALL_PI_CLI}" = "true" ]; then \
+    npm install --global --omit=dev @earendil-works/pi-coding-agent@latest \
     && npm cache clean --force \
     && rm -rf /root/.npm /root/.cache; \
   fi

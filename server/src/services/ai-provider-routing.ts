@@ -45,6 +45,23 @@ export function managedProviderRouting(
   } else if (harness === "pi_local" && route.kind === "openrouter") {
     env.OPENROUTER_API_KEY = credential;
     config.model = aiRoutingModel(route, harness, model);
+  } else if (harness === "pi_local" && route.protocol !== "responses") {
+    const anthropic = route.protocol === "messages";
+    const piBaseUrl = anthropic ? baseUrl.replace(/\/v1$/, "") : baseUrl;
+    const id = model.startsWith("paperclip/") ? model.slice("paperclip/".length) : model;
+    env.PAPERCLIP_AI_PROVIDER_KEY = credential;
+    env.PAPERCLIP_PI_PROVIDERS = JSON.stringify({
+      paperclip: {
+        name: "Paperclip connection",
+        baseUrl: piBaseUrl,
+        api: anthropic ? "anthropic-messages" : "openai-completions",
+        apiKey: route.auth === "none" ? "none" : "$PAPERCLIP_AI_PROVIDER_KEY",
+        ...(route.auth === "bearer" && anthropic ? { authHeader: true } : {}),
+        ...(anthropic ? {} : { compat: { supportsDeveloperRole: false, supportsReasoningEffort: false } }),
+        models: id ? [{ id, name: id, input: ["text", "image"] }] : [],
+      },
+    });
+    config.model = aiRoutingModel(route, harness, model);
   } else if (harness === "opencode_local") {
     const provider = route.kind === "openrouter" ? "openrouter" : "paperclip";
     if (route.kind === "openrouter") env.OPENROUTER_API_KEY = credential;
