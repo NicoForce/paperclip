@@ -342,6 +342,19 @@ describe.skipIf(!support.supported)("Retry is offered only when no automatic pat
     expect(await taskInterruptionPresentation(db, issue)).toMatchObject({ canRetry: true });
   });
 
+  it.each(["failed", "cancelled", "timed_out"] as const)("shows a task as working while the message queued during its %s run is delivered", async (status) => {
+    const { companyId, agentId, issue } = await seedTask();
+    const runId = randomUUID(), finishedAt = new Date(Date.now() - 3_000);
+    await db.insert(heartbeatRuns).values({ id: runId, companyId, agentId, nativeIssueId: issue.id, scopeKind: "issue",
+      status, runtimeMode: "native", startedAt: new Date(Date.now() - 5 * 60_000), finishedAt });
+    await db.insert(agentWakeupRequests).values({ companyId, agentId, source: "on_demand", reason: "issue_commented",
+      status: "deferred_issue_execution", requestedByActorType: "user", requestedAt: new Date(Date.now() - 2 * 60_000),
+      payload: { issueId: issue.id } });
+    expect(await taskInterruptionPresentation(db, issue)).toMatchObject({ state: "working", canRetry: false });
+    await db.update(heartbeatRuns).set({ finishedAt: new Date(Date.now() - 10 * 60_000) }).where(eq(heartbeatRuns.id, runId));
+    expect(await taskInterruptionPresentation(db, issue)).toMatchObject({ canRetry: true });
+  });
+
   async function seedParentWaitingOnSubtasks(childStatus = "in_progress") {
     const { companyId, agentId, issue } = await seedTask("blocked");
     for (const title of ["Subtask 1", "Subtask 2"])
