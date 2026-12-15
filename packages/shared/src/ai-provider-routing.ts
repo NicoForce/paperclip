@@ -114,8 +114,8 @@ export function isAiRoutingCompatible(
     ].includes(harness);
   if (route.protocol === "responses") return harness === "codex_local";
   if (route.protocol === "messages")
-    return ["claude_local", "opencode_local"].includes(harness);
-  return ["opencode_local", "hermes_local"].includes(harness);
+    return ["claude_local", "opencode_local", "pi_local"].includes(harness);
+  return ["opencode_local", "hermes_local", "pi_local"].includes(harness);
 }
 export function aiRoutingBaseUrl(
   route: AiProviderRouting,
@@ -131,7 +131,7 @@ export function aiRoutingModel(
   harness: string,
   model: string,
 ): string {
-  if (!model || (harness !== "opencode_local" && !(harness === "pi_local" && route.kind === "openrouter"))) return model;
+  if (!model || (harness !== "opencode_local" && harness !== "pi_local")) return model;
   const prefix = route.kind === "openrouter" ? "openrouter" : "paperclip";
   return model.startsWith(`${prefix}/`) ? model : `${prefix}/${model}`;
 }

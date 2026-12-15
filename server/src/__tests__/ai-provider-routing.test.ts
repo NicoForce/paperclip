@@ -20,7 +20,21 @@ describe("provider routing", () => {
     const projected = managedProviderRouting(routing, "pi_local", "selected-pi-key", "anthropic/model");
     expect(projected).toMatchObject({ config: { model: "openrouter/anthropic/model" }, env: { OPENROUTER_API_KEY: "selected-pi-key" } });
     expect(projected.env).not.toHaveProperty("OPENCODE_CONFIG_CONTENT");
-    expect(isAiConnectionCompatible({ provider: "openai", method: "api_key", routing: aiProviderRoutingSchema.parse({ kind: "gateway", protocol: "chat", baseUrl: "https://gateway.example/v1" }) }, "pi_local", "custom/model")).toBe(false);
+    expect(isAiConnectionCompatible({ provider: "openai", method: "api_key", routing: aiProviderRoutingSchema.parse({ kind: "gateway", protocol: "chat", baseUrl: "https://gateway.example/v1" }) }, "pi_local", "paperclip/custom")).toBe(true);
+    expect(isAiConnectionCompatible({ provider: "openai", method: "api_key", routing: aiProviderRoutingSchema.parse({ kind: "gateway", protocol: "responses", baseUrl: "https://gateway.example/v1" }) }, "pi_local", "paperclip/custom")).toBe(false);
+  });
+
+  it("projects Pi gateway connections into a managed paperclip provider", () => {
+    const chat = managedProviderRouting(aiProviderRoutingSchema.parse({ kind: "gateway", protocol: "chat", baseUrl: "https://gateway.example/v1" }), "pi_local", "fixture-secret", "Daily-use");
+    const chatProvider = JSON.parse(chat.env.PAPERCLIP_PI_PROVIDERS).paperclip;
+    expect(chat.config.model).toBe("paperclip/Daily-use");
+    expect(chatProvider).toMatchObject({ baseUrl: "https://gateway.example/v1", api: "openai-completions", apiKey: "$PAPERCLIP_AI_PROVIDER_KEY", compat: { supportsDeveloperRole: false } });
+    expect(chatProvider.models[0].id).toBe("Daily-use");
+    expect(chat.env.PAPERCLIP_PI_PROVIDERS).not.toContain("fixture-secret");
+    const messages = managedProviderRouting(aiProviderRoutingSchema.parse({ kind: "gateway", protocol: "messages", baseUrl: "https://gateway.example/v1", auth: "bearer" }), "pi_local", "fixture-secret", "paperclip/Daily-use");
+    const messagesProvider = JSON.parse(messages.env.PAPERCLIP_PI_PROVIDERS).paperclip;
+    expect(messagesProvider).toMatchObject({ baseUrl: "https://gateway.example", api: "anthropic-messages", authHeader: true });
+    expect(messages.config.model).toBe("paperclip/Daily-use");
   });
   it.each(["openai", "anthropic", "google", "openrouter"] as const)("accepts Pi %s API keys only for matching models", provider => {
     expect(isAiConnectionCompatible({ provider, method: "api_key" }, "paperclip_runner", `${provider}/model`, "acpx", "pi")).toBe(true);
