@@ -14,6 +14,10 @@ afterEach(async () => {
   );
 });
 
+async function readJsonObject(file: string): Promise<Record<string, unknown>> {
+  return JSON.parse(await fs.readFile(file, "utf8")) as Record<string, unknown>;
+}
+
 async function readModelsJson(agentConfigDir: string): Promise<Record<string, unknown>> {
   return JSON.parse(await fs.readFile(path.join(agentConfigDir, "models.json"), "utf8")) as Record<
     string,
@@ -242,6 +246,32 @@ describe("preparePiRuntimeConfig", () => {
     });
     expect(prepared.env.PI_CODING_AGENT_DIR).toBeUndefined();
     expect(prepared.notes).toEqual([]);
+    await prepared.cleanup();
+  });
+
+  it("writes Paperclip-managed MCP servers to mcp.json and inherits host auth", async () => {
+    const home = await fs.mkdtemp(path.join((await import("node:os")).tmpdir(), "pi-home-"));
+    cleanupPaths.add(home);
+    await fs.mkdir(path.join(home, ".pi", "agent"), { recursive: true });
+    await fs.writeFile(path.join(home, ".pi", "agent", "auth.json"), '{"k":1}');
+    await fs.writeFile(
+      path.join(home, ".pi", "agent", "mcp.json"),
+      JSON.stringify({ mcpServers: { mine: { url: "https://m.example/mcp" } } }),
+    );
+    const prepared = await preparePiRuntimeConfig({
+      env: { HOME: home },
+      runtimeMcpServers: [{ name: "paperclip tools", url: "https://pc.example/mcp", token: "tok", connectionId: "abcdef12-0000" }],
+    });
+    cleanupPaths.add(prepared.env.PI_CODING_AGENT_DIR);
+    const dir = prepared.env.PI_CODING_AGENT_DIR;
+    expect(await fs.readFile(path.join(dir, "auth.json"), "utf8")).toBe('{"k":1}');
+    const mcp = (await readJsonObject(path.join(dir, "mcp.json"))) as { mcpServers: Record<string, any> };
+    expect(mcp.mcpServers.mine.url).toBe("https://m.example/mcp");
+    expect(mcp.mcpServers.paperclip_tools).toMatchObject({
+      url: "https://pc.example/mcp",
+      headers: { Authorization: "Bearer tok" },
+    });
+    expect(prepared.notes.join(" ")).toContain("MCP");
     await prepared.cleanup();
   });
 });
