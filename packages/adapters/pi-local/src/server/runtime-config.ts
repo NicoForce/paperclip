@@ -1,3 +1,4 @@
+import type { AdapterRuntimeMcpServer } from "@paperclipai/adapter-utils";
 import { isOpenRouterUrl, openRouterAttributionHeaders } from "@paperclipai/adapter-utils/openrouter-attribution";
 import fs from "node:fs/promises";
 import os from "node:os";
@@ -10,6 +11,40 @@ type PreparedPiRuntimeConfig = {
   agentConfigDir: string | null;
   cleanup: () => Promise<void>;
 };
+
+const RUNTIME_MCP_TIMEOUT_SECONDS = 30;
+const INHERITED_AGENT_FILES = ["auth.json", "settings.json", "models.json", "mcp.json"];
+
+async function readJsonObject(filepath: string): Promise<Record<string, unknown>> {
+  try {
+    const parsed = JSON.parse(await fs.readFile(filepath, "utf8"));
+    return isPlainObject(parsed) ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+function buildRuntimeMcpServers(servers: AdapterRuntimeMcpServer[]): Record<string, unknown> {
+  const out: Record<string, unknown> = Object.create(null);
+  const used = new Set<string>();
+  for (const server of servers) {
+    const base = server.name.replace(/[^A-Za-z0-9_-]/g, "_") || "paperclip";
+    let name = base;
+    if (used.has(name)) name = `${base}-${server.connectionId.slice(0, 8)}`;
+    let suffix = 2;
+    while (used.has(name)) {
+      name = `${base}-${server.connectionId.slice(0, 8)}-${suffix}`;
+      suffix += 1;
+    }
+    used.add(name);
+    out[name] = {
+      url: server.url,
+      headers: { Authorization: `Bearer ${server.token}` },
+      timeout: RUNTIME_MCP_TIMEOUT_SECONDS,
+    };
+  }
+  return out;
+}
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -107,13 +142,15 @@ function parseProviderConfig(
 // and repoints PI_CODING_AGENT_DIR at the in-sandbox copy.
 export async function preparePiRuntimeConfig(input: {
   env: Record<string, string>;
+  runtimeMcpServers?: AdapterRuntimeMcpServer[];
 }): Promise<PreparedPiRuntimeConfig> {
+  const runtimeMcpServers = input.runtimeMcpServers ?? [];
   const resolveEnv = (name: string): string | undefined => input.env[name] ?? process.env[name];
   const { providers, warning } = parseProviderConfig(
     input.env.PAPERCLIP_PI_PROVIDERS ?? process.env.PAPERCLIP_PI_PROVIDERS,
     resolveEnv,
   );
-  if (!providers) {
+  if (!providers && runtimeMcpServers.length === 0) {
     return {
       env: input.env,
       notes: warning ? [warning] : [],
@@ -122,7 +159,7 @@ export async function preparePiRuntimeConfig(input: {
     };
   }
 
-  for (const [name, provider] of Object.entries(providers)) {
+  for (const [name, provider] of Object.entries(providers ?? {})) {
     if (!isPlainObject(provider)) continue;
     if (isOpenRouterUrl(provider.baseUrl) || (name === "openrouter" && provider.baseUrl === undefined)) {
       provider.headers = openRouterAttributionHeaders(isPlainObject(provider.headers) ? provider.headers as Record<string, string> : {});
@@ -137,11 +174,33 @@ export async function preparePiRuntimeConfig(input: {
   }
   const agentConfigDir = await fs.mkdtemp(path.join(os.tmpdir(), "paperclip-pi-agent-config-"));
   try {
-    await fs.writeFile(
-      path.join(agentConfigDir, "models.json"),
-      `${JSON.stringify({ providers }, null, 2)}\n`,
-      "utf8",
-    );
+    if (!providers) {
+      const baseDir =
+        input.env.PI_CODING_AGENT_DIR ??
+        process.env.PI_CODING_AGENT_DIR ??
+        path.join(input.env.HOME ?? process.env.HOME ?? os.homedir(), ".pi", "agent");
+      for (const file of INHERITED_AGENT_FILES) {
+        await fs
+          .copyFile(path.join(baseDir, file), path.join(agentConfigDir, file))
+          .catch(() => undefined);
+        await fs.chmod(path.join(agentConfigDir, file), 0o600).catch(() => undefined);
+      }
+    } else {
+      await fs.writeFile(
+        path.join(agentConfigDir, "models.json"),
+        `${JSON.stringify({ providers }, null, 2)}\n`,
+        { encoding: "utf8", mode: 0o600 },
+      );
+    }
+    if (runtimeMcpServers.length > 0) {
+      const existing = await readJsonObject(path.join(agentConfigDir, "mcp.json"));
+      const existingServers = isPlainObject(existing.mcpServers) ? existing.mcpServers : {};
+      await fs.writeFile(
+        path.join(agentConfigDir, "mcp.json"),
+        `${JSON.stringify({ ...existing, mcpServers: { ...existingServers, ...buildRuntimeMcpServers(runtimeMcpServers) } }, null, 2)}\n`,
+        { encoding: "utf8", mode: 0o600 },
+      );
+    }
   } catch (err) {
     // Never leak the temp dir when the write fails (e.g. disk-full): the
     // caller only receives the cleanup handle on success.
@@ -156,7 +215,12 @@ export async function preparePiRuntimeConfig(input: {
     },
     notes: [
       ...(warning ? [warning] : []),
-      `Injected ${Object.keys(providers).length} custom Pi provider(s) from PAPERCLIP_PI_PROVIDERS into a managed models.json: ${Object.keys(providers).join(", ")}.`,
+      ...(providers
+        ? [`Injected ${Object.keys(providers).length} custom Pi provider(s) from PAPERCLIP_PI_PROVIDERS into a managed models.json: ${Object.keys(providers).join(", ")}.`]
+        : []),
+      ...(runtimeMcpServers.length > 0
+        ? [`Injected ${runtimeMcpServers.length} Paperclip-managed Pi MCP server(s) into a managed mcp.json.`]
+        : []),
     ],
     agentConfigDir,
     cleanup: async () => {
