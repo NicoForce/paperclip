@@ -164,9 +164,14 @@ export function isAiConnectionCompatible(
   if ("routing" in requirement && requirement.routing) return requirement.method === "api_key" && isAiRoutingCompatible(requirement.routing, adapterType);
   // A fixed binding contains identity only. The service checks authoritative
   // connection metadata before resolving credentials or running the harness.
-  if (adapterType === "pi_local") return (requirement.method === "api_key" || ("mode" in requirement && requirement.mode === "responsible_user"))
-    && ["openrouter", "openai", "anthropic", "google"].includes(requirement.provider)
-    && typeof model === "string" && model.startsWith(`${requirement.provider}/`);
+  if (adapterType === "pi_local") {
+    if (typeof model !== "string") return false;
+    const fixed = "mode" in requirement && requirement.mode !== "responsible_user";
+    if (fixed && requirement.method === "api_key" && model.startsWith("paperclip/")) return true;
+    return (requirement.method === "api_key" || ("mode" in requirement && requirement.mode === "responsible_user"))
+      && ["openrouter", "openai", "anthropic", "google"].includes(requirement.provider)
+      && model.startsWith(`${requirement.provider}/`);
+  }
   if ("mode" in requirement && requirement.mode !== "responsible_user" && requirement.method === "api_key")
     return ["claude_local", "codex_local", "opencode_local", "hermes_local", "gemini_local", "grok_local", "copilot_runtime"].includes(adapterType);
   const methods = AI_CONNECTION_CAPABILITIES[requirement.provider].methods;
