@@ -692,7 +692,9 @@ export async function execute(ctx: AdapterExecutionContext): Promise<AdapterExec
         if (modelId) args.push("--model", modelId);
         if (thinking) args.push("--thinking", thinking);
 
-        args.push("--tools", "read,bash,edit,write,grep,find,ls");
+        // Plain `--tools` names replace the whole selection. `codemode` must be listed
+        // or Pi never registers it and MCP tools (default exposure `codemode`) are unreachable.
+        args.push("--tools", "read,bash,edit,write,grep,find,ls,codemode");
         args.push("--session", sessionFile);
         args.push("--skill", remoteSkillsDir ?? PI_AGENT_SKILLS_DIR);
 
