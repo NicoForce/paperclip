@@ -57,3 +57,50 @@ describe("parsePiStdoutLine message_end", () => {
     expect(parsePiStdoutLine(line, ts)).toEqual([]);
   });
 });
+
+describe("parsePiStdoutLine duplicate suppression", () => {
+  const message = {
+    role: "assistant",
+    content: [
+      { type: "thinking", thinking: "reasoning" },
+      { type: "text", text: "FINAL" },
+    ],
+  };
+  const events = [
+    { type: "agent_start" },
+    { type: "message_start", message },
+    { type: "message_update", assistantMessageEvent: { type: "thinking_delta", delta: "reasoning" } },
+    { type: "message_update", assistantMessageEvent: { type: "thinking_end", content: "reasoning" } },
+    { type: "message_update", assistantMessageEvent: { type: "text_delta", delta: "FIN" } },
+    { type: "message_update", assistantMessageEvent: { type: "text_delta", delta: "AL" } },
+    { type: "message_update", assistantMessageEvent: { type: "text_end", content: "FINAL" } },
+    { type: "message_end", message },
+    { type: "turn_end", message, toolResults: [] },
+    { type: "agent_end", messages: [message] },
+  ];
+
+  it("emits streamed assistant text and thinking once", () => {
+    const entries = events.flatMap((e) => parsePiStdoutLine(JSON.stringify(e), ts));
+    const assistant = entries.filter((e) => e.kind === "assistant").map((e) => (e as { text: string }).text);
+    const thinking = entries.filter((e) => e.kind === "thinking").map((e) => (e as { text: string }).text);
+    expect(assistant.join("")).toBe("FINAL");
+    expect(thinking.join("")).toBe("reasoning");
+  });
+
+  it("emits non-streamed final text once across message_end/turn_end/agent_end", () => {
+    const entries = events
+      .filter((e) => !["message_update"].includes(e.type))
+      .flatMap((e) => parsePiStdoutLine(JSON.stringify(e), ts));
+    expect(entries.filter((e) => e.kind === "assistant")).toHaveLength(1);
+    expect(entries.filter((e) => e.kind === "thinking")).toHaveLength(1);
+  });
+
+  it("does not suppress identical text in a later message", () => {
+    const run = () =>
+      [{ type: "message_start", message }, { type: "message_end", message }]
+        .flatMap((e) => parsePiStdoutLine(JSON.stringify(e), ts))
+        .filter((e) => e.kind === "assistant");
+    expect(run()).toHaveLength(1);
+    expect(run()).toHaveLength(1);
+  });
+});
