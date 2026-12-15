@@ -39,8 +39,44 @@ function extractTextContent(content: string | Array<{ type: string; text?: strin
 // Track pending tool calls for proper toolUseId matching
 let pendingToolCalls = new Map<string, { toolName: string; args: unknown }>();
 
+// Pi reports the same assistant text through several events: `text_delta`
+// chunks, `text_end`, `message_end`, `turn_end`, and `agent_end`. Emitting all
+// of them rendered the final answer 4-5 times. Track what was already emitted
+// for the current message and only emit what is new.
+const emittedForMessage = { assistant: "", thinking: "" };
+const emittedForBlock = { assistant: "", thinking: "" };
+
+function resetEmittedState(): void {
+  emittedForMessage.assistant = "";
+  emittedForMessage.thinking = "";
+  emittedForBlock.assistant = "";
+  emittedForBlock.thinking = "";
+}
+
+function recordDelta(kind: "assistant" | "thinking", delta: string): void {
+  emittedForMessage[kind] += delta;
+  emittedForBlock[kind] += delta;
+}
+
+/** Block-level full text (`text_end`/`thinking_end`): skip if its deltas were already emitted. */
+function takeBlockEnd(kind: "assistant" | "thinking", content: string): boolean {
+  const alreadyStreamed = emittedForBlock[kind] === content;
+  emittedForBlock[kind] = "";
+  if (alreadyStreamed) return false;
+  emittedForMessage[kind] += content;
+  return true;
+}
+
+/** Message-level full text (`message_end`/`turn_end`/`agent_end`): skip if already emitted. */
+function takeMessageText(kind: "assistant" | "thinking", text: string): boolean {
+  if (emittedForMessage[kind] === text) return false;
+  emittedForMessage[kind] = text;
+  return true;
+}
+
 export function resetParserState(): void {
   pendingToolCalls.clear();
+  resetEmittedState();
 }
 
 export function parsePiStdoutLine(line: string, ts: string): TranscriptEntry[] {
@@ -68,6 +104,7 @@ export function parsePiStdoutLine(line: string, ts: string): TranscriptEntry[] {
 
   // Agent lifecycle
   if (type === "agent_start") {
+    resetEmittedState();
     return [{ kind: "system", ts, text: "🚀 Pi agent started" }];
   }
 
@@ -82,10 +119,10 @@ export function parsePiStdoutLine(line: string, ts: string): TranscriptEntry[] {
         const content = lastMessage.content as string | Array<{ type: string; text?: string; thinking?: string }>;
         const { text, thinking } = extractTextContent(content);
         
-        if (thinking) {
+        if (thinking && takeMessageText("thinking", thinking)) {
           entries.push({ kind: "thinking", ts, text: thinking });
         }
-        if (text) {
+        if (text && takeMessageText("assistant", text)) {
           entries.push({ kind: "assistant", ts, text });
         }
         
@@ -138,10 +175,10 @@ export function parsePiStdoutLine(line: string, ts: string): TranscriptEntry[] {
       const content = message.content as string | Array<{ type: string; text?: string; thinking?: string }>;
       const { text, thinking } = extractTextContent(content);
       
-      if (thinking) {
+      if (thinking && takeMessageText("thinking", thinking)) {
         entries.push({ kind: "thinking", ts, text: thinking });
       }
-      if (text) {
+      if (text && takeMessageText("assistant", text)) {
         entries.push({ kind: "assistant", ts, text });
       }
     }
@@ -187,6 +224,7 @@ export function parsePiStdoutLine(line: string, ts: string): TranscriptEntry[] {
 
   // Message streaming
   if (type === "message_start") {
+    resetEmittedState();
     return [];
   }
 
@@ -199,6 +237,7 @@ export function parsePiStdoutLine(line: string, ts: string): TranscriptEntry[] {
       if (msgType === "thinking_delta") {
         const delta = asString(assistantEvent.delta);
         if (delta) {
+          recordDelta("thinking", delta);
           return [{ kind: "thinking", ts, text: delta, delta: true }];
         }
       }
@@ -207,6 +246,7 @@ export function parsePiStdoutLine(line: string, ts: string): TranscriptEntry[] {
       if (msgType === "text_delta") {
         const delta = asString(assistantEvent.delta);
         if (delta) {
+          recordDelta("assistant", delta);
           return [{ kind: "assistant", ts, text: delta, delta: true }];
         }
       }
@@ -214,7 +254,7 @@ export function parsePiStdoutLine(line: string, ts: string): TranscriptEntry[] {
       // Handle thinking end - emit full thinking block
       if (msgType === "thinking_end") {
         const content = asString(assistantEvent.content);
-        if (content) {
+        if (content && takeBlockEnd("thinking", content)) {
           return [{ kind: "thinking", ts, text: content }];
         }
       }
@@ -222,7 +262,7 @@ export function parsePiStdoutLine(line: string, ts: string): TranscriptEntry[] {
       // Handle text end - emit full text block
       if (msgType === "text_end") {
         const content = asString(assistantEvent.content);
-        if (content) {
+        if (content && takeBlockEnd("assistant", content)) {
           return [{ kind: "assistant", ts, text: content }];
         }
       }
@@ -246,12 +286,12 @@ export function parsePiStdoutLine(line: string, ts: string): TranscriptEntry[] {
     const entries: TranscriptEntry[] = [];
 
     // Emit final thinking block if present
-    if (thinking) {
+    if (thinking && takeMessageText("thinking", thinking)) {
       entries.push({ kind: "thinking", ts, text: thinking });
     }
 
     // Emit final text block if present
-    if (text) {
+    if (text && takeMessageText("assistant", text)) {
       entries.push({ kind: "assistant", ts, text });
     }
 
