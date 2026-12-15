@@ -4189,6 +4189,39 @@ export function recoveryService(
     return reconcileDispositionRepair(issue, run, { legacyEpisode: legacyDispositionEpisode(run) });
   }
 
+  async function latestRunAnsweredComment(
+    issue: Pick<RecoveryIssue, "id" | "companyId">,
+    latestRun: LatestIssueRun,
+  ) {
+    if (!latestRun || latestRun.status !== "succeeded") return false;
+    const snapshot = parseObject(latestRun.contextSnapshot);
+    const wakeReason = readNonEmptyString(snapshot.wakeReason);
+    const wakeCommentId =
+      readNonEmptyString(snapshot.wakeCommentId) ??
+      readNonEmptyString(snapshot.commentId);
+    if (
+      !wakeCommentId &&
+      wakeReason !== "issue_commented" &&
+      wakeReason !== "issue_comment_mentioned" &&
+      wakeReason !== "issue_reopened_via_comment"
+    ) {
+      return false;
+    }
+    const answer = await db
+      .select({ id: issueComments.id })
+      .from(issueComments)
+      .where(
+        and(
+          eq(issueComments.companyId, issue.companyId),
+          eq(issueComments.issueId, issue.id),
+          eq(issueComments.createdByRunId, latestRun.id),
+        ),
+      )
+      .limit(1)
+      .then((rows) => rows[0] ?? null);
+    return Boolean(answer);
+  }
+
   async function reconcileDispositionRepair(
     issue: Pick<RecoveryIssue, "id" | "companyId">,
     latestRun: LatestIssueRun,
@@ -4215,6 +4248,14 @@ export function recoveryService(
       await resolveDispositionRepairActionAsCovered(
         current,
         "dependency_wait_created",
+      );
+      return "covered";
+    }
+
+    if (!episode && (await latestRunAnsweredComment(current, latestRun))) {
+      await resolveDispositionRepairActionAsCovered(
+        current,
+        "comment_driven_run_answered",
       );
       return "covered";
     }
