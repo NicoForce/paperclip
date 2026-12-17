@@ -4194,13 +4194,10 @@ export function recoveryService(
     latestRun: LatestIssueRun,
   ) {
     if (!latestRun || latestRun.status !== "succeeded") return false;
-    const snapshot = parseObject(latestRun.contextSnapshot);
-    const wakeReason = readNonEmptyString(snapshot.wakeReason);
-    const wakeCommentId =
-      readNonEmptyString(snapshot.wakeCommentId) ??
-      readNonEmptyString(snapshot.commentId);
+    const wakeReason = readNonEmptyString(
+      parseObject(latestRun.contextSnapshot).wakeReason,
+    );
     if (
-      !wakeCommentId &&
       wakeReason !== "issue_commented" &&
       wakeReason !== "issue_comment_mentioned" &&
       wakeReason !== "issue_reopened_via_comment"
