@@ -62,6 +62,7 @@ import { createPiStdoutCompactor, resolvePiStdoutLogMode } from "./stdout-compac
 import { ensurePiModelConfiguredAndAvailable } from "./models.js";
 import { preparePiRuntimeConfig } from "./runtime-config.js";
 import { preparePiOpenRouterExtension } from "./openrouter-extension.js";
+import { createPiPromptSpill } from "./prompt-spill.js";
 import { SANDBOX_INSTALL_COMMAND } from "../index.js";
 
 const __moduleDir = path.dirname(fileURLToPath(import.meta.url));
@@ -234,6 +235,9 @@ export async function execute(ctx: AdapterExecutionContext): Promise<AdapterExec
     legacyRemoteExecution: ctx.executionTransport?.remoteExecution,
   });
   const executionTargetIsRemote = adapterExecutionTargetIsRemote(executionTarget);
+  // Oversized prompts go by file: a single argv string over 128 KiB fails spawn with E2BIG.
+  // Remote targets cannot see local files, so they keep inline args.
+  const promptSpill = createPiPromptSpill({ enabled: !executionTargetIsRemote });
 
   const promptTemplate = asString(
     config.promptTemplate,
@@ -678,7 +682,7 @@ export async function execute(ctx: AdapterExecutionContext): Promise<AdapterExec
         return notes;
       })();
 
-      const buildArgs = (sessionFile: string, userPrompt: string): string[] => {
+      const buildArgs = (sessionFile: string, systemPromptArg: string, userPromptArgs: string[]): string[] => {
         const args: string[] = [];
 
         // Use JSON mode for structured output with print mode (non-interactive)
@@ -686,7 +690,7 @@ export async function execute(ctx: AdapterExecutionContext): Promise<AdapterExec
         args.push("-p"); // Non-interactive mode: process prompt and exit
 
         // Use --append-system-prompt to extend Pi's default system prompt
-        args.push("--append-system-prompt", renderedSystemPromptExtension);
+        args.push("--append-system-prompt", systemPromptArg);
 
         if (provider) args.push("--provider", provider);
         if (modelId) args.push("--model", modelId);
@@ -701,8 +705,8 @@ export async function execute(ctx: AdapterExecutionContext): Promise<AdapterExec
         if (extraArgs.length > 0) args.push(...extraArgs);
         args.push("--extension", attributionExtensionPath);
 
-        // Add the user prompt as the last argument
-        args.push(userPrompt);
+        // Add the user prompt as the last argument(s)
+        args.push(...userPromptArgs);
 
         return args;
       };
@@ -744,7 +748,11 @@ export async function execute(ctx: AdapterExecutionContext): Promise<AdapterExec
           sessionHandoffChars: sessionHandoffNote.length,
           heartbeatPromptChars: attemptRenderedHeartbeatPrompt.length,
         };
-        const args = buildArgs(sessionFile, userPrompt);
+        const args = buildArgs(
+          sessionFile,
+          await promptSpill.systemPromptArg(renderedSystemPromptExtension),
+          await promptSpill.userPromptArgs(userPrompt),
+        );
         if (onMeta) {
           await onMeta({
             adapterType: "pi_local",
@@ -945,6 +953,7 @@ export async function execute(ctx: AdapterExecutionContext): Promise<AdapterExec
         await Promise.all([
           paperclipBridge?.stop(),
           restoreRemoteWorkspace?.(),
+          promptSpill.cleanup(),
           localSkillsDir ? fs.rm(path.dirname(localSkillsDir), { recursive: true, force: true }).catch(() => undefined) : Promise.resolve(),
         ]);
       }
