@@ -237,6 +237,14 @@ it("restores the PR review links and Check status after the active run ends", ()
   ]);
 });
 
+it("hides the disposition-repair retry countdown while a run is active", () => {
+  const issue = waitingIssue("issue_disposition_repair");
+  expect(hasVisibleMonitorSurface(issue, false)).toBe(true);
+  expect(hasVisibleMonitorSurface(issue, true)).toBe(false);
+  const container = render(<IssueMonitorComposerStrip issue={issue} hasActiveRun />);
+  expect(container.innerHTML).toBe("");
+});
+
 it.each(["workspace_busy", "ai_connection_pool_wait"])("keeps the %s retry wait visible when a run is present", (reason) => {
   const issue = waitingIssue(reason);
   expect(hasVisibleMonitorSurface(issue, true)).toBe(true);
