@@ -120,6 +120,11 @@ it("tells a user that a reply rechecks usage and keeps Check now vertically cent
   expect(row!.contains(button!)).toBe(true);
 });
 
+it("does not pin a top banner for a scheduled retry (composer strip only)", () => {
+  const container = render(<IssueMonitorBanner issue={waitingIssue("transient_failure")} onCheckNow={() => {}} />);
+  expect(container.innerHTML).toBe("");
+});
+
 it("omits the reply wake copy for an ordinary scheduled retry", () => {
   const checkNow = vi.fn();
   const container = render(
@@ -235,6 +240,14 @@ it("restores the PR review links and Check status after the active run ends", ()
   expect(Array.from(container.querySelectorAll("button")).map((button) => button.textContent)).toEqual([
     "Check status", "Check status",
   ]);
+});
+
+it("hides the disposition-repair retry countdown while a run is active", () => {
+  const issue = waitingIssue("issue_disposition_repair");
+  expect(hasVisibleMonitorSurface(issue, false)).toBe(true);
+  expect(hasVisibleMonitorSurface(issue, true)).toBe(false);
+  const container = render(<IssueMonitorComposerStrip issue={issue} hasActiveRun />);
+  expect(container.innerHTML).toBe("");
 });
 
 it.each(["workspace_busy", "ai_connection_pool_wait"])("keeps the %s retry wait visible when a run is present", (reason) => {

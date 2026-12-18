@@ -3378,6 +3378,17 @@ export function recoveryService(
     };
   }
 
+  // A run the user started by commenting is not a failed repair. Backoff only
+  // grows across consecutive automatic repairs, so user input restarts it.
+  function isUserWokenNonRepairRun(latestRun: LatestIssueRun) {
+    if (!latestRun || readDispositionRepairAttempt(latestRun)) return false;
+    const context = parseObject(latestRun.contextSnapshot);
+    return Boolean(
+      readNonEmptyString(context.wakeCommentId)
+      || (Array.isArray(context.wakeCommentIds) && context.wakeCommentIds.some((id) => readNonEmptyString(id))),
+    );
+  }
+
   async function resolveDispositionRepairActionAsCovered(
     issue: RecoveryIssue,
     reason: string,
@@ -3418,11 +3429,23 @@ export function recoveryService(
     fingerprint: string;
     attemptCount: number;
     legacyEpisode?: LegacyDispositionEpisode;
+    resetBackoff?: boolean;
   }) {
     let active = await recoveryActionsSvc.getActiveForIssue(
       input.issue.companyId,
       input.issue.id,
     );
+    if (active && input.resetBackoff && active.attemptCount > input.attemptCount) {
+      await recoveryActionsSvc.resolveActiveForIssue({
+        companyId: input.issue.companyId,
+        sourceIssueId: input.issue.id,
+        actionId: active.id,
+        status: "cancelled",
+        outcome: "cancelled",
+        resolutionNote: "user_input_reset_backoff",
+      });
+      active = null;
+    }
     if (
       active &&
       (active.kind !== "deliberate_wait_without_target" ||
@@ -3497,6 +3520,7 @@ export function recoveryService(
     fingerprint: string;
     attempt: number;
     legacyEpisode?: LegacyDispositionEpisode;
+    resetBackoff?: boolean;
   }) {
     const agentId = input.issue.assigneeAgentId;
     if (!agentId) return null;
@@ -3508,7 +3532,10 @@ export function recoveryService(
     const timing = dispositionRepairDelayMs(input.attempt, input.fingerprint);
     const now = new Date();
     const retryAt = new Date(now.getTime() + timing.delayMs);
-    const idempotencyKey = `issue_disposition_repair:${input.issue.id}:${input.fingerprint}:${input.attempt}`;
+    // A reset restarts attempt numbering, so key it to the user-woken source run.
+    const idempotencyKey = `issue_disposition_repair:${input.issue.id}:${input.fingerprint}:${input.attempt}${
+      input.resetBackoff && input.latestRun?.id ? `:reset:${input.latestRun.id}` : ""
+    }`;
     const context = withRecoveryContext(
       {
         issueId: input.issue.id,
@@ -4189,39 +4216,6 @@ export function recoveryService(
     return reconcileDispositionRepair(issue, run, { legacyEpisode: legacyDispositionEpisode(run) });
   }
 
-  async function latestRunAnsweredComment(
-    issue: Pick<RecoveryIssue, "id" | "companyId">,
-    latestRun: LatestIssueRun,
-  ) {
-    if (!latestRun || latestRun.status !== "succeeded") return false;
-    const snapshot = parseObject(latestRun.contextSnapshot);
-    const wakeReason = readNonEmptyString(snapshot.wakeReason);
-    const wakeCommentId =
-      readNonEmptyString(snapshot.wakeCommentId) ??
-      readNonEmptyString(snapshot.commentId);
-    if (
-      !wakeCommentId &&
-      wakeReason !== "issue_commented" &&
-      wakeReason !== "issue_comment_mentioned" &&
-      wakeReason !== "issue_reopened_via_comment"
-    ) {
-      return false;
-    }
-    const answer = await db
-      .select({ id: issueComments.id })
-      .from(issueComments)
-      .where(
-        and(
-          eq(issueComments.companyId, issue.companyId),
-          eq(issueComments.issueId, issue.id),
-          eq(issueComments.createdByRunId, latestRun.id),
-        ),
-      )
-      .limit(1)
-      .then((rows) => rows[0] ?? null);
-    return Boolean(answer);
-  }
-
   async function reconcileDispositionRepair(
     issue: Pick<RecoveryIssue, "id" | "companyId">,
     latestRun: LatestIssueRun,
@@ -4248,14 +4242,6 @@ export function recoveryService(
       await resolveDispositionRepairActionAsCovered(
         current,
         "dependency_wait_created",
-      );
-      return "covered";
-    }
-
-    if (!episode && (await latestRunAnsweredComment(current, latestRun))) {
-      await resolveDispositionRepairActionAsCovered(
-        current,
-        "comment_driven_run_answered",
       );
       return "covered";
     }
@@ -4319,11 +4305,10 @@ export function recoveryService(
     // A source run owns one successor slot. Concurrent checks must not advance
     // the counter again after another checker reserved that same successor.
     if (episode && persistedAttempt > episode.attempt) return "skipped";
-    const sameFingerprintAttempt = Math.max(
-      runAttempt,
-      persistedAttempt,
-      historicalAttempt,
-    );
+    const resetBackoff = !episode && isUserWokenNonRepairRun(latestRun);
+    const sameFingerprintAttempt = resetBackoff
+      ? 0
+      : Math.max(runAttempt, persistedAttempt, historicalAttempt);
     if (episode && (!ownerInvokable || budgetBlocked)) return "skipped";
     if (!ownerInvokable || budgetBlocked) {
       const escalated = await escalateDispositionRepair({
@@ -4357,6 +4342,7 @@ export function recoveryService(
       fingerprint: state.fingerprint,
       attemptCount: sameFingerprintAttempt,
       legacyEpisode: episode,
+      resetBackoff,
     });
     const scheduled = await scheduleDispositionRepairAttempt({
       issue: current,
@@ -4365,6 +4351,7 @@ export function recoveryService(
       fingerprint: state.fingerprint,
       attempt: nextAttempt,
       legacyEpisode: episode,
+      resetBackoff,
     });
     if (!scheduled && episode) {
       // Admission can reject a stale snapshot under the issue lock. An empty

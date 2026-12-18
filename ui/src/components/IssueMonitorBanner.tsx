@@ -47,10 +47,21 @@ export function isWaitingMonitorState(state: MonitorDisplayState): boolean {
   return WAITING_STATES.includes(state);
 }
 
+// A disposition-repair retry is a background safety net. While a run is already
+// working the issue, its countdown is noise ("resumes in x min" during live work).
+function isSupersededByActiveRun(
+  source: DerivedMonitorState["source"],
+  scheduledRetryReason: string | null | undefined,
+  hasActiveRun: boolean,
+): boolean {
+  if (!hasActiveRun) return false;
+  return source === "monitor" || (source === "scheduled-retry" && scheduledRetryReason === "issue_disposition_repair");
+}
+
 export function hasVisibleMonitorSurface(issue: Issue, hasActiveRun = false): boolean {
   const derived = deriveMonitorState(issue);
   return isWaitingMonitorState(derived.state) && derived.nextCheckAt !== null
-    && !(derived.source === "monitor" && hasActiveRun);
+    && !isSupersededByActiveRun(derived.source, issue.scheduledRetry?.scheduledRetryReason, hasActiveRun);
 }
 
 export interface MonitorSurfaceCopy {
@@ -89,7 +100,7 @@ export function buildMonitorSurfaceCopy(
   hasActiveRun = false,
 ): MonitorSurfaceCopy | null {
   if (!isWaitingMonitorState(derived.state) || !derived.nextCheckAt) return null;
-  if (derived.source === "monitor" && hasActiveRun) return null;
+  if (isSupersededByActiveRun(derived.source, scheduledRetryReason, hasActiveRun)) return null;
 
   if (derived.source === "monitor" && areAutomaticMonitorChecksPaused({ status: issueStatus })) {
     const canCheckNow = canCheckIssueMonitorNow({ status: issueStatus }, derived.serviceName);
@@ -306,6 +317,9 @@ export function IssueMonitorBanner({
   if (copy.workspaceWait) return null;
 
   const source = deriveMonitorState(issue).source === "scheduled-retry" ? "scheduled-retry" : "monitor";
+  // A scheduled retry is already shown beside the composer; a second pinned
+  // countdown under the title is redundant. Monitors keep the top banner.
+  if (source === "scheduled-retry") return null;
   const canCancel = onCancelMonitor && source === "monitor";
 
   return (
