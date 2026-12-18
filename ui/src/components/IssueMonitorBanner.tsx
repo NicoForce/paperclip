@@ -317,6 +317,9 @@ export function IssueMonitorBanner({
   if (copy.workspaceWait) return null;
 
   const source = deriveMonitorState(issue).source === "scheduled-retry" ? "scheduled-retry" : "monitor";
+  // A scheduled retry is already shown beside the composer; a second pinned
+  // countdown under the title is redundant. Monitors keep the top banner.
+  if (source === "scheduled-retry") return null;
   const canCancel = onCancelMonitor && source === "monitor";
 
   return (

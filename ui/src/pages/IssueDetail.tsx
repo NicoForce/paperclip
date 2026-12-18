@@ -440,6 +440,7 @@ import {
   workspaceFileRefSchema,
   isUuidLike,
   type ExecutionAgentQueue,
+  requiresExecutionReconciliation,
 } from "@paperclipai/shared";
 import { AgentQueueWaitChip } from "@/components/AgentQueueWait";
 import { agentQueueWaitOf, isWaitingToStart } from "@/lib/agent-queue-wait";
@@ -8502,7 +8503,7 @@ export function TaskDetailSurface({ conversation, tasksTab }: { tasksTab?: TaskS
               hideQuestionReminder={issue.originKind === "onboarding_chat" && (interactionsLoading ||
                 interactions.some(interaction => interaction.status === "pending" && isOnboardingWelcomeChoice(interaction)))}
               issueId={issue.id} companyId={issue.companyId} agentName={agentMap.get(issue.assigneeAgentId ?? "")?.name} projectName={issue.project?.name}
-              canRetry={canResolveBoardRecoveryAction && !(issue.executionBlocker?.workspaceRepairRequired
+              canRetry={canResolveBoardRecoveryAction && !requiresExecutionReconciliation(issue.executionBlocker?.cause) && !(issue.executionBlocker?.workspaceRepairRequired
                 && isRetainedWorkspaceExportCause(issue.executionBlocker.cause) && retainedRecoveryOwnsRetry)} onRetry={taskRetry.retry}
               optimistic={taskRetry.optimistic} takingLonger={taskRetry.takingLonger} error={taskRetry.error} />
           )}

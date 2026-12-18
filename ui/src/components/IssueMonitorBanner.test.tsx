@@ -120,6 +120,11 @@ it("tells a user that a reply rechecks usage and keeps Check now vertically cent
   expect(row!.contains(button!)).toBe(true);
 });
 
+it("does not pin a top banner for a scheduled retry (composer strip only)", () => {
+  const container = render(<IssueMonitorBanner issue={waitingIssue("transient_failure")} onCheckNow={() => {}} />);
+  expect(container.innerHTML).toBe("");
+});
+
 it("omits the reply wake copy for an ordinary scheduled retry", () => {
   const checkNow = vi.fn();
   const container = render(
