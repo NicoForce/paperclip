@@ -4236,6 +4236,25 @@ export function recoveryService(
     if (!current || current.status === "done" || current.status === "cancelled")
       return "skipped";
 
+    // A person commented after this run began (e.g. reopened a done ticket).
+    // Their wake supersedes repair of the older run; its own completion
+    // reconciles instead. Otherwise a stale episode resumes with a high attempt.
+    if (latestRun?.createdAt) {
+      const newerPersonComment = await db
+        .select({ id: issueComments.id })
+        .from(issueComments)
+        .where(and(
+          eq(issueComments.companyId, current.companyId),
+          eq(issueComments.issueId, current.id),
+          isNotNull(issueComments.authorUserId),
+          isNull(issueComments.deletedAt),
+          gt(issueComments.createdAt, latestRun.createdAt),
+        ))
+        .limit(1)
+        .then((rows) => rows[0] ?? null);
+      if (newerPersonComment) return "skipped";
+    }
+
     const episode = options.legacyEpisode ?? (
       parseObject(parseObject(latestRun?.contextSnapshot).legacyDispositionEpisode).id && latestRun
         ? legacyDispositionEpisode(latestRun) : undefined
