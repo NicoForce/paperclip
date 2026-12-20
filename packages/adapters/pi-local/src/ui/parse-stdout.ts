@@ -46,6 +46,9 @@ let pendingToolCalls = new Map<string, { toolName: string; args: unknown }>();
 const emittedForMessage = { assistant: "", thinking: "" };
 const emittedForBlock = { assistant: "", thinking: "" };
 
+// Tool results already emitted via `tool_execution_end`; `turn_end` repeats them.
+const emittedToolResults = new Set<string>();
+
 function resetEmittedState(): void {
   emittedForMessage.assistant = "";
   emittedForMessage.thinking = "";
@@ -76,6 +79,7 @@ function takeMessageText(kind: "assistant" | "thinking", text: string): boolean 
 
 export function resetParserState(): void {
   pendingToolCalls.clear();
+  emittedToolResults.clear();
   resetEmittedState();
 }
 
@@ -104,6 +108,7 @@ export function parsePiStdoutLine(line: string, ts: string): TranscriptEntry[] {
 
   // Agent lifecycle
   if (type === "agent_start") {
+    emittedToolResults.clear();
     resetEmittedState();
     return [{ kind: "system", ts, text: "🚀 Pi agent started" }];
   }
@@ -187,6 +192,8 @@ export function parsePiStdoutLine(line: string, ts: string): TranscriptEntry[] {
     if (toolResults) {
       for (const tr of toolResults) {
         const toolCallId = asString(tr.toolCallId, `tool-${Date.now()}`);
+        // Already emitted by tool_execution_end.
+        if (emittedToolResults.has(toolCallId)) continue;
         const content = tr.content;
         const isError = tr.isError === true;
         
@@ -224,7 +231,10 @@ export function parsePiStdoutLine(line: string, ts: string): TranscriptEntry[] {
 
   // Message streaming
   if (type === "message_start") {
-    resetEmittedState();
+    // toolResult/user messages arrive between an assistant message_end and
+    // its turn_end; resetting there made turn_end re-emit the assistant text.
+    const startRole = asString(asRecord(parsed.message)?.role);
+    if (startRole === "" || startRole === "assistant") resetEmittedState();
     return [];
   }
 
@@ -347,6 +357,7 @@ export function parsePiStdoutLine(line: string, ts: string): TranscriptEntry[] {
     
     // Clean up pending call
     pendingToolCalls.delete(toolCallId);
+    emittedToolResults.add(toolCallId);
     
     return [{
       kind: "tool_result",
