@@ -4309,7 +4309,8 @@ export function recoveryService(
     // A source run owns one successor slot. Concurrent checks must not advance
     // the counter again after another checker reserved that same successor.
     if (episode && persistedAttempt > episode.attempt) return "skipped";
-    const resetBackoff = !episode && isUserWokenNonRepairRun(latestRun);
+    // Legacy-episode history counts earlier comment-woken runs; a fresh person message still restarts it.
+    const resetBackoff = isUserWokenNonRepairRun(latestRun);
     const sameFingerprintAttempt = resetBackoff
       ? 0
       : Math.max(runAttempt, persistedAttempt, historicalAttempt);
