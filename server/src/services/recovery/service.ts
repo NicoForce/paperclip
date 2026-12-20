@@ -3381,8 +3381,12 @@ export function recoveryService(
   // A run the user started by commenting is not a failed repair. Backoff only
   // grows across consecutive automatic repairs, so user input restarts it.
   function isUserWokenNonRepairRun(latestRun: LatestIssueRun) {
-    if (!latestRun || readDispositionRepairAttempt(latestRun)) return false;
+    if (!latestRun) return false;
     const context = parseObject(latestRun.contextSnapshot);
+    // A message folded into a scheduled repair keeps the repair markers but its
+    // wake reason is the person's comment; that still counts as user input.
+    const repairRun = Boolean(readDispositionRepairAttempt(latestRun));
+    if (repairRun && !["issue_commented", "issue_reopened_via_comment"].includes(String(context.wakeReason ?? ""))) return false;
     return Boolean(
       readNonEmptyString(context.wakeCommentId)
       || (Array.isArray(context.wakeCommentIds) && context.wakeCommentIds.some((id) => readNonEmptyString(id))),

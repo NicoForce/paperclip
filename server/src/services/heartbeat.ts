@@ -1426,8 +1426,24 @@ export function heartbeatService(
   } = heartbeatQueue;
 
   // Earlier factories capture these callbacks before queue construction.
-  function enqueueWakeup(...args: Parameters<typeof heartbeatQueue.enqueueWakeup>) {
-    return heartbeatQueue.enqueueWakeup(...args);
+  async function enqueueWakeup(...args: Parameters<typeof heartbeatQueue.enqueueWakeup>) {
+    const run = await heartbeatQueue.enqueueWakeup(...args);
+    // A person's message folded into a delayed scheduled retry must not wait out
+    // that retry's backoff. Run it now; the retry already carries the message.
+    const options = args[1] as { reason?: string | null; requestedByActorType?: string | null; payload?: Record<string, unknown> | null } | undefined;
+    const issueId = typeof options?.payload?.issueId === "string" ? options.payload.issueId : null;
+    if (
+      run && issueId && (run as { status?: string }).status === "scheduled_retry" &&
+      options?.requestedByActorType === "user" &&
+      ["issue_commented", "issue_reopened_via_comment"].includes(options.reason ?? "")
+    ) {
+      try {
+        await retryScheduledRetryNow({ issueId, actor: { actorType: "user", actorId: null } });
+      } catch (error) {
+        logger.warn({ err: error, issueId }, "failed to promote scheduled retry for user comment");
+      }
+    }
+    return run;
   }
 
   function startNextQueuedRunForAgent(...args: Parameters<typeof heartbeatQueue.startNextQueuedRunForAgent>) {
