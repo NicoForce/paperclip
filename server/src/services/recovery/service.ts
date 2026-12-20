@@ -4220,6 +4220,30 @@ export function recoveryService(
     return reconcileDispositionRepair(issue, run, { legacyEpisode: legacyDispositionEpisode(run) });
   }
 
+  // A person commented after this run began (e.g. reopened a done ticket).
+  // Their wake supersedes repair of the older run. A reopen commits the status
+  // change a moment before the comment row, so callers re-check just before
+  // reserving a repair slot, not only at entry.
+  async function hasPersonCommentSince(
+    issue: Pick<typeof issues.$inferSelect, "id" | "companyId">,
+    latestRun: LatestIssueRun,
+  ) {
+    if (!latestRun?.createdAt) return false;
+    const row = await db
+      .select({ id: issueComments.id })
+      .from(issueComments)
+      .where(and(
+        eq(issueComments.companyId, issue.companyId),
+        eq(issueComments.issueId, issue.id),
+        isNotNull(issueComments.authorUserId),
+        isNull(issueComments.deletedAt),
+        gt(issueComments.createdAt, latestRun.createdAt),
+      ))
+      .limit(1)
+      .then((rows) => rows[0] ?? null);
+    return Boolean(row);
+  }
+
   async function reconcileDispositionRepair(
     issue: Pick<RecoveryIssue, "id" | "companyId">,
     latestRun: LatestIssueRun,
@@ -4239,21 +4263,7 @@ export function recoveryService(
     // A person commented after this run began (e.g. reopened a done ticket).
     // Their wake supersedes repair of the older run; its own completion
     // reconciles instead. Otherwise a stale episode resumes with a high attempt.
-    if (latestRun?.createdAt) {
-      const newerPersonComment = await db
-        .select({ id: issueComments.id })
-        .from(issueComments)
-        .where(and(
-          eq(issueComments.companyId, current.companyId),
-          eq(issueComments.issueId, current.id),
-          isNotNull(issueComments.authorUserId),
-          isNull(issueComments.deletedAt),
-          gt(issueComments.createdAt, latestRun.createdAt),
-        ))
-        .limit(1)
-        .then((rows) => rows[0] ?? null);
-      if (newerPersonComment) return "skipped";
-    }
+    if (await hasPersonCommentSince(current, latestRun)) return "skipped";
 
     const episode = options.legacyEpisode ?? (
       parseObject(parseObject(latestRun?.contextSnapshot).legacyDispositionEpisode).id && latestRun
@@ -4358,6 +4368,9 @@ export function recoveryService(
       });
       return escalated ? "escalated" : "skipped";
     }
+
+    // Slow checks above can outlast the comment insert that follows a reopen.
+    if (await hasPersonCommentSince(current, latestRun)) return "skipped";
 
     const nextAttempt = sameFingerprintAttempt + 1;
     const action = await ensureDispositionRepairAction({
