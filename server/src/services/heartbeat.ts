@@ -1426,9 +1426,34 @@ export function heartbeatService(
   } = heartbeatQueue;
 
   // Earlier factories capture these callbacks before queue construction.
-  function enqueueWakeup(...args: Parameters<typeof heartbeatQueue.enqueueWakeup>) {
-    return heartbeatQueue.enqueueWakeup(...args);
+  async function promoteMergedUserRetry(run: unknown, opts: { reason?: string | null; requestedByActorType?: string | null; payload?: Record<string, unknown> | null } | undefined) {
+    // A person's message folded into a delayed scheduled retry must not wait out
+    // that retry's backoff. Run it now; the retry already carries the message.
+    const issueId = typeof opts?.payload?.issueId === "string" ? opts.payload.issueId : null;
+    if (
+      run && issueId && (run as { status?: string }).status === "scheduled_retry" &&
+      opts?.requestedByActorType === "user" &&
+      ["issue_commented", "issue_reopened_via_comment"].includes(opts.reason ?? "")
+    ) {
+      try {
+        await retryScheduledRetryNow({ issueId, actor: { actorType: "user", actorId: null } });
+      } catch (error) {
+        logger.warn({ err: error, issueId }, "failed to promote scheduled retry for user comment");
+      }
+    }
+    return run;
   }
+
+  async function enqueueWakeup(...args: Parameters<typeof heartbeatQueue.enqueueWakeup>) {
+    const run = await heartbeatQueue.enqueueWakeup(...args);
+    return promoteMergedUserRetry(run, args[1]) as Promise<Awaited<ReturnType<typeof heartbeatQueue.enqueueWakeup>>>;
+  }
+
+  // Public wakeup (issue comment route) enters via trackWakeup, bypassing enqueueWakeup above.
+  const publicWakeup: typeof trackWakeup = (agentId, opts) => {
+    const promise = trackWakeup(agentId, opts);
+    return promise.then((run) => promoteMergedUserRetry(run, opts)) as ReturnType<typeof trackWakeup>;
+  };
 
   function startNextQueuedRunForAgent(...args: Parameters<typeof heartbeatQueue.startNextQueuedRunForAgent>) {
     return heartbeatQueue.startNextQueuedRunForAgent(...args);
@@ -4678,7 +4703,7 @@ export function heartbeatService(
         requestedByActorId: actor?.actorId ?? null,
       }),
 
-    wakeup: trackWakeup,
+    wakeup: publicWakeup,
     resumeDeferredExecutionReceipts: heartbeatQueue.resumeDeferredExecutionReceipts,
     dispatchPendingNativeStatusWakeups,
     triggerIssueMonitor,

@@ -3381,8 +3381,12 @@ export function recoveryService(
   // A run the user started by commenting is not a failed repair. Backoff only
   // grows across consecutive automatic repairs, so user input restarts it.
   function isUserWokenNonRepairRun(latestRun: LatestIssueRun) {
-    if (!latestRun || readDispositionRepairAttempt(latestRun)) return false;
+    if (!latestRun) return false;
     const context = parseObject(latestRun.contextSnapshot);
+    // A message folded into a scheduled repair keeps the repair markers but its
+    // wake reason is the person's comment; that still counts as user input.
+    const repairRun = Boolean(readDispositionRepairAttempt(latestRun));
+    if (repairRun && !["issue_commented", "issue_reopened_via_comment"].includes(String(context.wakeReason ?? ""))) return false;
     return Boolean(
       readNonEmptyString(context.wakeCommentId)
       || (Array.isArray(context.wakeCommentIds) && context.wakeCommentIds.some((id) => readNonEmptyString(id))),
@@ -4216,6 +4220,30 @@ export function recoveryService(
     return reconcileDispositionRepair(issue, run, { legacyEpisode: legacyDispositionEpisode(run) });
   }
 
+  // A person commented after this run began (e.g. reopened a done ticket).
+  // Their wake supersedes repair of the older run. A reopen commits the status
+  // change a moment before the comment row, so callers re-check just before
+  // reserving a repair slot, not only at entry.
+  async function hasPersonCommentSince(
+    issue: Pick<typeof issues.$inferSelect, "id" | "companyId">,
+    latestRun: LatestIssueRun,
+  ) {
+    if (!latestRun?.createdAt) return false;
+    const row = await db
+      .select({ id: issueComments.id })
+      .from(issueComments)
+      .where(and(
+        eq(issueComments.companyId, issue.companyId),
+        eq(issueComments.issueId, issue.id),
+        isNotNull(issueComments.authorUserId),
+        isNull(issueComments.deletedAt),
+        gt(issueComments.createdAt, latestRun.createdAt),
+      ))
+      .limit(1)
+      .then((rows) => rows[0] ?? null);
+    return Boolean(row);
+  }
+
   async function reconcileDispositionRepair(
     issue: Pick<RecoveryIssue, "id" | "companyId">,
     latestRun: LatestIssueRun,
@@ -4231,6 +4259,11 @@ export function recoveryService(
       .then((rows) => rows[0] ?? null);
     if (!current || current.status === "done" || current.status === "cancelled")
       return "skipped";
+
+    // A person commented after this run began (e.g. reopened a done ticket).
+    // Their wake supersedes repair of the older run; its own completion
+    // reconciles instead. Otherwise a stale episode resumes with a high attempt.
+    if (await hasPersonCommentSince(current, latestRun)) return "skipped";
 
     const episode = options.legacyEpisode ?? (
       parseObject(parseObject(latestRun?.contextSnapshot).legacyDispositionEpisode).id && latestRun
@@ -4305,7 +4338,8 @@ export function recoveryService(
     // A source run owns one successor slot. Concurrent checks must not advance
     // the counter again after another checker reserved that same successor.
     if (episode && persistedAttempt > episode.attempt) return "skipped";
-    const resetBackoff = !episode && isUserWokenNonRepairRun(latestRun);
+    // Legacy-episode history counts earlier comment-woken runs; a fresh person message still restarts it.
+    const resetBackoff = isUserWokenNonRepairRun(latestRun);
     const sameFingerprintAttempt = resetBackoff
       ? 0
       : Math.max(runAttempt, persistedAttempt, historicalAttempt);
@@ -4334,6 +4368,9 @@ export function recoveryService(
       });
       return escalated ? "escalated" : "skipped";
     }
+
+    // Slow checks above can outlast the comment insert that follows a reopen.
+    if (await hasPersonCommentSince(current, latestRun)) return "skipped";
 
     const nextAttempt = sameFingerprintAttempt + 1;
     const action = await ensureDispositionRepairAction({
