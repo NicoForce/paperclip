@@ -73,3 +73,23 @@ describe("legacy Pi OpenRouter attribution extension", () => {
     await expect(access(extension.directory)).rejects.toThrow();
   });
 });
+
+describe("managed connection output limit", () => {
+  async function send(model: unknown, payload: unknown) {
+    const module = await import(`data:text/javascript;base64,${Buffer.from(piOpenRouterExtensionSource()).toString("base64")}`);
+    const handlers = new Map<string, (event: unknown, context: unknown) => unknown>();
+    module.default({ on: (event: string, handler: (event: unknown, context: unknown) => unknown) => handlers.set(event, handler) });
+    return handlers.get("before_provider_request")!({ payload }, { model });
+  }
+
+  it("restores a clamped limit", async () => {
+    const model = { provider: "paperclip", maxTokens: 16384 };
+    expect(await send(model, { max_tokens: 1, stream: true })).toEqual({ max_tokens: 16384, stream: true });
+    expect(await send(model, { max_completion_tokens: 1 })).toEqual({ max_completion_tokens: 16384 });
+  });
+
+  it("leaves other providers and unclamped requests alone", async () => {
+    expect(await send({ provider: "anthropic", maxTokens: 16384 }, { max_tokens: 1 })).toBeUndefined();
+    expect(await send({ provider: "paperclip", maxTokens: 16384 }, { max_tokens: 16384 })).toBeUndefined();
+  });
+});
