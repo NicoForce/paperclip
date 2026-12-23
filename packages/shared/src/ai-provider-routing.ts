@@ -19,6 +19,8 @@ export const aiProviderRoutingSchema = z
           .object({
             id: z.string().trim().min(1).max(256),
             label: z.string().trim().max(160).optional(),
+            contextWindow: z.number().int().positive().max(10_000_000).optional(),
+            maxTokens: z.number().int().positive().max(1_000_000).optional(),
           })
           .strict(),
       )
