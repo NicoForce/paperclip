@@ -49,6 +49,15 @@ export default function paperclipAttribution(pi) {
   pi.on("session_start", apply);
   pi.on("before_agent_start", apply);
   pi.on("model_select", apply);
+  // Pi shrinks the output limit to fit its context estimate, down to 1 token.
+  // Send the model's own limit for managed connections; an upstream overflow error still triggers compaction.
+  pi.on("before_provider_request", (event, context) => {
+    const model = context.model;
+    if (model?.provider !== "paperclip" || !(model.maxTokens > 0)) return;
+    const keys = ["max_tokens", "max_completion_tokens"].filter(key => event.payload?.[key] < model.maxTokens);
+    if (keys.length === 0) return;
+    return { ...event.payload, ...Object.fromEntries(keys.map(key => [key, model.maxTokens])) };
+  });
 }
 `;
 }

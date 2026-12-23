@@ -5,6 +5,11 @@ import {
   type AiProviderRouting,
 } from "@paperclipai/shared";
 
+// Pi assumes 128k for custom models and cuts max_tokens to 1 once a prompt nears
+// that, so large gateway prompts come back empty. If the real window is smaller,
+// the upstream rejects the request and Pi compacts on that error.
+const PI_GATEWAY_CONTEXT_WINDOW = 1_000_000;
+
 /** Projects one authoritative connection into an isolated harness environment. */
 export function managedProviderRouting(
   route: AiProviderRouting,
@@ -49,6 +54,8 @@ export function managedProviderRouting(
     const anthropic = route.protocol === "messages";
     const piBaseUrl = anthropic ? baseUrl.replace(/\/v1$/, "") : baseUrl;
     const id = model.startsWith("paperclip/") ? model.slice("paperclip/".length) : model;
+    const declared = route.models.find(m => m.id === id);
+    const contextWindow = declared?.contextWindow ?? (route.kind === "gateway" ? PI_GATEWAY_CONTEXT_WINDOW : undefined);
     env.PAPERCLIP_AI_PROVIDER_KEY = credential;
     env.PAPERCLIP_PI_PROVIDERS = JSON.stringify({
       paperclip: {
@@ -58,7 +65,9 @@ export function managedProviderRouting(
         apiKey: route.auth === "none" ? "none" : "$PAPERCLIP_AI_PROVIDER_KEY",
         ...(route.auth === "bearer" && anthropic ? { authHeader: true } : {}),
         ...(anthropic ? {} : { compat: { supportsDeveloperRole: false, supportsReasoningEffort: false } }),
-        models: id ? [{ id, name: id, input: ["text", "image"] }] : [],
+        models: id
+          ? [{ id, name: id, input: ["text", "image"], ...(contextWindow ? { contextWindow } : {}), ...(declared?.maxTokens ? { maxTokens: declared.maxTokens } : {}) }]
+          : [],
       },
     });
     config.model = aiRoutingModel(route, harness, model);

@@ -36,6 +36,16 @@ describe("provider routing", () => {
     expect(messagesProvider).toMatchObject({ baseUrl: "https://gateway.example", api: "anthropic-messages", authHeader: true });
     expect(messages.config.model).toBe("paperclip/Daily-use");
   });
+  it("declares a context window for Pi gateway models so large prompts keep an output budget", () => {
+    const model = (kind: "gateway" | "local", models: object[] = []) => {
+      const route = aiProviderRoutingSchema.parse({ kind, protocol: "messages", baseUrl: kind === "local" ? "http://localhost:1234" : "https://gateway.example/v1", models });
+      return JSON.parse(managedProviderRouting(route, "pi_local", "k", "paperclip/Daily-use").env.PAPERCLIP_PI_PROVIDERS!).paperclip.models[0];
+    };
+    expect(model("gateway").contextWindow).toBe(1_000_000);
+    expect(model("gateway")).not.toHaveProperty("maxTokens");
+    expect(model("gateway", [{ id: "Daily-use", contextWindow: 200_000, maxTokens: 8_000 }])).toMatchObject({ contextWindow: 200_000, maxTokens: 8_000 });
+    expect(model("local")).not.toHaveProperty("contextWindow");
+  });
   it.each(["openai", "anthropic", "google", "openrouter"] as const)("accepts Pi %s API keys only for matching models", provider => {
     expect(isAiConnectionCompatible({ provider, method: "api_key" }, "paperclip_runner", `${provider}/model`, "acpx", "pi")).toBe(true);
     expect(isAiConnectionCompatible({ provider, method: "subscription" }, "pi_local", `${provider}/model`)).toBe(false);
