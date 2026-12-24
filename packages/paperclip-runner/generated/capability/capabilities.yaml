@@ -83,36 +83,36 @@
       "expectedMockState": "runtime_decision_record"
     },
     {
-      "id": "skill:skills/paperclip/SKILL.md:181",
+      "id": "skill:skills/paperclip/SKILL.md:182",
       "kind": "skill_heading",
-      "sourceAnchor": "skills/paperclip/SKILL.md#L181:critical-rules",
+      "sourceAnchor": "skills/paperclip/SKILL.md#L182:critical-rules",
       "heading": "Critical Rules",
       "primaryDisposition": "control_plane_owned",
       "semanticOperation": "runtime_reconciliation",
       "expectedMockState": "runtime_decision_record"
     },
     {
-      "id": "skill:skills/paperclip/SKILL.md:198",
+      "id": "skill:skills/paperclip/SKILL.md:199",
       "kind": "skill_heading",
-      "sourceAnchor": "skills/paperclip/SKILL.md#L198:comment-style-required",
+      "sourceAnchor": "skills/paperclip/SKILL.md#L199:comment-style-required",
       "heading": "Comment Style (Required)",
       "primaryDisposition": "always_agent_tool",
       "semanticOperation": "report_progress",
       "expectedMockState": "operation_result"
     },
     {
-      "id": "skill:skills/paperclip/SKILL.md:234",
+      "id": "skill:skills/paperclip/SKILL.md:235",
       "kind": "skill_heading",
-      "sourceAnchor": "skills/paperclip/SKILL.md#L234:update",
+      "sourceAnchor": "skills/paperclip/SKILL.md#L235:update",
       "heading": "Update",
       "primaryDisposition": "control_plane_owned",
       "semanticOperation": "runtime_reconciliation",
       "expectedMockState": "runtime_decision_record"
     },
     {
-      "id": "skill:skills/paperclip/SKILL.md:244",
+      "id": "skill:skills/paperclip/SKILL.md:245",
       "kind": "skill_heading",
-      "sourceAnchor": "skills/paperclip/SKILL.md#L244:key-endpoints-hot-routes",
+      "sourceAnchor": "skills/paperclip/SKILL.md#L245:key-endpoints-hot-routes",
       "heading": "Key Endpoints (Hot Routes)",
       "primaryDisposition": "control_plane_owned",
       "semanticOperation": "runtime_reconciliation",
@@ -292,8 +292,8 @@
     {
       "id": "skill:skills/paperclip/references/api-reference.md:501",
       "kind": "skill_heading",
-      "sourceAnchor": "skills/paperclip/references/api-reference.md#L501:worked-example-report-a-board-user-s-mine-inbox",
-      "heading": "Worked Example: Report A Board User's Mine Inbox",
+      "sourceAnchor": "skills/paperclip/references/api-reference.md#L501:worked-example-report-a-user-s-mine-inbox",
+      "heading": "Worked Example: Report a User's Mine Inbox",
       "primaryDisposition": "always_agent_tool",
       "semanticOperation": "report_progress",
       "expectedMockState": "operation_result"
@@ -301,8 +301,8 @@
     {
       "id": "skill:skills/paperclip/references/api-reference.md:506",
       "kind": "skill_heading",
-      "sourceAnchor": "skills/paperclip/references/api-reference.md#L506:board-user-created-the-requesting-issue",
-      "heading": "Board user created the requesting issue.",
+      "sourceAnchor": "skills/paperclip/references/api-reference.md#L506:the-user-created-the-requesting-issue",
+      "heading": "The user created the requesting issue.",
       "primaryDisposition": "optional_agent_tool",
       "semanticOperation": "scoped_discovery",
       "expectedMockState": "operation_result"
@@ -310,8 +310,8 @@
     {
       "id": "skill:skills/paperclip/references/api-reference.md:510",
       "kind": "skill_heading",
-      "sourceAnchor": "skills/paperclip/references/api-reference.md#L510:fetch-the-board-user-s-mine-inbox-issues",
-      "heading": "Fetch the board user's Mine inbox issues.",
+      "sourceAnchor": "skills/paperclip/references/api-reference.md#L510:fetch-the-requesting-user-s-mine-inbox-issues",
+      "heading": "Fetch the requesting user's Mine inbox issues.",
       "primaryDisposition": "optional_agent_tool",
       "semanticOperation": "scoped_discovery",
       "expectedMockState": "operation_result"
@@ -319,8 +319,8 @@
     {
       "id": "skill:skills/paperclip/references/api-reference.md:524",
       "kind": "skill_heading",
-      "sourceAnchor": "skills/paperclip/references/api-reference.md#L524:summarize-it-back-to-the-board-in-a-comment-or-document",
-      "heading": "Summarize it back to the board in a comment or document.",
+      "sourceAnchor": "skills/paperclip/references/api-reference.md#L524:summarize-it-for-the-requester-in-a-comment-or-document",
+      "heading": "Summarize it for the requester in a comment or document.",
       "primaryDisposition": "always_agent_tool",
       "semanticOperation": "write_document",
       "expectedMockState": "operation_result"
@@ -499,8 +499,8 @@
     {
       "id": "skill:skills/paperclip/references/api-reference.md:705",
       "kind": "skill_heading",
-      "sourceAnchor": "skills/paperclip/references/api-reference.md#L705:company-branding-ceo-board",
-      "heading": "Company Branding (CEO / Board)",
+      "sourceAnchor": "skills/paperclip/references/api-reference.md#L705:company-branding-ceo-users",
+      "heading": "Company Branding (CEO / Users)",
       "primaryDisposition": "optional_agent_tool",
       "semanticOperation": "scoped_discovery",
       "expectedMockState": "operation_result"
@@ -828,123 +828,6 @@
       "primaryDisposition": "always_agent_tool",
       "semanticOperation": "register_deliverable",
       "expectedMockState": "operation_result"
-    },
-    {
-      "id": "skill:skills/paperclip/references/cases.md:1",
-      "kind": "skill_heading",
-      "sourceAnchor": "skills/paperclip/references/cases.md#L1:cases",
-      "heading": "Cases",
-      "primaryDisposition": "optional_agent_tool",
-      "semanticOperation": "scoped_discovery",
-      "expectedMockState": "operation_result"
-    },
-    {
-      "id": "skill:skills/paperclip/references/cases.md:43",
-      "kind": "skill_heading",
-      "sourceAnchor": "skills/paperclip/references/cases.md#L43:core-model",
-      "heading": "Core Model",
-      "primaryDisposition": "control_plane_owned",
-      "semanticOperation": "runtime_reconciliation",
-      "expectedMockState": "runtime_decision_record"
-    },
-    {
-      "id": "skill:skills/paperclip/references/cases.md:62",
-      "kind": "skill_heading",
-      "sourceAnchor": "skills/paperclip/references/cases.md#L62:upsert-semantics",
-      "heading": "Upsert Semantics",
-      "primaryDisposition": "control_plane_owned",
-      "semanticOperation": "runtime_reconciliation",
-      "expectedMockState": "runtime_decision_record"
-    },
-    {
-      "id": "skill:skills/paperclip/references/cases.md:100",
-      "kind": "skill_heading",
-      "sourceAnchor": "skills/paperclip/references/cases.md#L100:start-and-hand-off-work",
-      "heading": "Start And Hand Off Work",
-      "primaryDisposition": "control_plane_owned",
-      "semanticOperation": "runtime_reconciliation",
-      "expectedMockState": "runtime_decision_record"
-    },
-    {
-      "id": "skill:skills/paperclip/references/cases.md:249",
-      "kind": "skill_heading",
-      "sourceAnchor": "skills/paperclip/references/cases.md#L249:example-factory-instructions",
-      "heading": "Example factory instructions",
-      "primaryDisposition": "control_plane_owned",
-      "semanticOperation": "runtime_reconciliation",
-      "expectedMockState": "runtime_decision_record"
-    },
-    {
-      "id": "skill:skills/paperclip/references/cases.md:272",
-      "kind": "skill_heading",
-      "sourceAnchor": "skills/paperclip/references/cases.md#L272:read-and-search",
-      "heading": "Read And Search",
-      "primaryDisposition": "control_plane_owned",
-      "semanticOperation": "runtime_reconciliation",
-      "expectedMockState": "runtime_decision_record"
-    },
-    {
-      "id": "skill:skills/paperclip/references/cases.md:355",
-      "kind": "skill_heading",
-      "sourceAnchor": "skills/paperclip/references/cases.md#L355:task-documents-and-legacy-case-documents",
-      "heading": "Task Documents And Legacy Case Documents",
-      "primaryDisposition": "always_agent_tool",
-      "semanticOperation": "write_document",
-      "expectedMockState": "operation_result"
-    },
-    {
-      "id": "skill:skills/paperclip/references/cases.md:389",
-      "kind": "skill_heading",
-      "sourceAnchor": "skills/paperclip/references/cases.md#L389:fields",
-      "heading": "Fields",
-      "primaryDisposition": "control_plane_owned",
-      "semanticOperation": "runtime_reconciliation",
-      "expectedMockState": "runtime_decision_record"
-    },
-    {
-      "id": "skill:skills/paperclip/references/cases.md:422",
-      "kind": "skill_heading",
-      "sourceAnchor": "skills/paperclip/references/cases.md#L422:issue-links",
-      "heading": "Issue Links",
-      "primaryDisposition": "control_plane_owned",
-      "semanticOperation": "runtime_reconciliation",
-      "expectedMockState": "runtime_decision_record"
-    },
-    {
-      "id": "skill:skills/paperclip/references/cases.md:447",
-      "kind": "skill_heading",
-      "sourceAnchor": "skills/paperclip/references/cases.md#L447:child-cases",
-      "heading": "Child Cases",
-      "primaryDisposition": "optional_agent_tool",
-      "semanticOperation": "scoped_discovery",
-      "expectedMockState": "operation_result"
-    },
-    {
-      "id": "skill:skills/paperclip/references/cases.md:466",
-      "kind": "skill_heading",
-      "sourceAnchor": "skills/paperclip/references/cases.md#L466:attachments",
-      "heading": "Attachments",
-      "primaryDisposition": "control_plane_owned",
-      "semanticOperation": "runtime_reconciliation",
-      "expectedMockState": "runtime_decision_record"
-    },
-    {
-      "id": "skill:skills/paperclip/references/cases.md:479",
-      "kind": "skill_heading",
-      "sourceAnchor": "skills/paperclip/references/cases.md#L479:lifecycle",
-      "heading": "Lifecycle",
-      "primaryDisposition": "control_plane_owned",
-      "semanticOperation": "runtime_reconciliation",
-      "expectedMockState": "runtime_decision_record"
-    },
-    {
-      "id": "skill:skills/paperclip/references/cases.md:493",
-      "kind": "skill_heading",
-      "sourceAnchor": "skills/paperclip/references/cases.md#L493:worked-blog-post-example",
-      "heading": "Worked Blog Post Example",
-      "primaryDisposition": "control_plane_owned",
-      "semanticOperation": "runtime_reconciliation",
-      "expectedMockState": "runtime_decision_record"
     },
     {
       "id": "skill:skills/paperclip/references/company-skills.md:1",

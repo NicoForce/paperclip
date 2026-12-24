@@ -82,6 +82,7 @@ import {
   harnessRuntimeRequestOutcome,
   parseHarnessRuntimeRequestResolution,
   parsePaperclipQuestionSet,
+  withRecoveryCause,
 } from "../../contracts/harness-driver.js";
 import type {
   NativeSessionCapabilities,
@@ -403,7 +404,7 @@ export class OpenCodeServerDriver implements HarnessDriver {
       );
       return { recovered: true, session };
     } catch (error) {
-      return {
+      return withRecoveryCause({
         recovered: false,
         reason: redact(String(error), [
           this.#options.environment?.OPENROUTER_API_KEY,
@@ -413,7 +414,7 @@ export class OpenCodeServerDriver implements HarnessDriver {
             (key) => this.#options.environment?.[key],
           ),
         ]),
-      };
+      }, error);
     }
   }
 

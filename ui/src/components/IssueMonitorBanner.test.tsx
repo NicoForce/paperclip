@@ -250,10 +250,16 @@ it("hides the disposition-repair retry countdown while a run is active", () => {
   expect(container.innerHTML).toBe("");
 });
 
-it.each(["workspace_busy", "ai_connection_pool_wait"])("keeps the %s retry wait visible when a run is present", (reason) => {
+it.each([
+  ["workspace_busy", "Waiting for workspace"],
+  ["ai_connection_pool_wait", "Pool exhausted"],
+  ["provider_limit_wait", "Provider usage limit"],
+  ["runtime_update_wait", "Waiting for computer update"],
+  ["runner_revision_wait", "Waiting for Runner update"],
+] as const)("keeps the %s retry wait visible when a run is present", (reason, expectedTitle) => {
   const issue = waitingIssue(reason);
   expect(hasVisibleMonitorSurface(issue, true)).toBe(true);
   const container = render(<IssueMonitorComposerStrip issue={issue} hasActiveRun />);
   expect(container.querySelector('[role="note"]')).not.toBeNull();
-  expect(container.textContent).toContain(reason === "workspace_busy" ? "Waiting for workspace" : "Pool exhausted");
+  expect(container.textContent).toContain(expectedTitle);
 });

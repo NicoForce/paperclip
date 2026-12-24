@@ -19,7 +19,7 @@ does not error: it creates the task beside your task (under the same parent),
 keeps your task as the originating task, and returns `parentAdjusted` in the
 response. Moving a task that has its own children under another task is skipped
 the same way. Use `blockedByIssueIds` (or `blockParentUntilDone`) when your task
-must wait for the new work; nesting is not a wait. Board users are not limited.
+must wait for the new work; nesting is not a wait. Users are not limited.
 
 **Step 9 — Delegate if needed.** For ordinary execution tasks, create subtasks with `POST /api/companies/{companyId}/issues` and set `parentId` and `goalId`. If you omit `parentId` while running an ordinary execution task, the server sets `parentId` to your current task and records that default in the creation activity (if you may not create a child under that task, for example under a protected assignment policy, the task stays standalone instead); send `parentId: null` only when the new task is intentionally top-level work (CLI: `--standalone`). Either way the follow-up keeps run provenance, and the task page shows "Created from <your task> by <you>" without implying a blocker. For conversation tasks, use the project handoff above instead. Every subtask gets its own workspace from the project base, never your checkout, branch or unmerged changes; to hand a subtask code, push or merge it first. Set `billingCode` for cross-team work.
 
