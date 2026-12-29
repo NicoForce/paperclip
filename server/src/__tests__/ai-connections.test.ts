@@ -43,7 +43,7 @@ import * as executionTarget from "@paperclipai/adapter-utils/execution-target";
 import * as runnerProbe from "../vendor/paperclip-runner/index.js";
 import * as nativeCodexRunner from "../services/native-runtime/native-codex-runner.js";
 import { testNativeRunnerAuthentication } from "../services/native-runtime/setup-readiness.js";
-import { prepareManagedAiRuntime, withManagedAiProbe, assertManagedAiProjectAuth, isAiConnectionBusy, isAiConnectionIncompatible, managedAiSessionFingerprintConfig } from "../services/ai-connection-runtime.js";
+import { prepareManagedAiRuntime, stripAiAuthBindings, withManagedAiProbe, assertManagedAiProjectAuth, isAiConnectionBusy, isAiConnectionIncompatible, managedAiSessionFingerprintConfig } from "../services/ai-connection-runtime.js";
 import { execute as executeGemini, testEnvironment as testGeminiEnvironment } from "@paperclipai/adapter-gemini-local/server";
 import { toolAccessService } from "../services/tool-access.js";
 import { secretService } from "../services/secrets.js";
@@ -93,6 +93,21 @@ beforeAll(async () => {
 afterAll(async () => { await database?.cleanup(); vi.unstubAllEnvs(); if (home) await rm(home, { recursive: true, force: true }); });
 
 describe("managed AI connections", () => {
+  it("keeps the agent's own AWS tool settings and strips the model credential", async () => {
+    const owner = "agent-aws-env";
+    await db.insert(companyMemberships).values({ companyId, principalId: owner, principalType: "user", status: "active", membershipRole: "member" });
+    const account = await service.save(companyId, owner, { provider: "anthropic", method: "api_key", ownership: "personal", name: owner, apiKey: "fixture-key", allAgents: true, agentIds: [] }, "fixture-key");
+    const aws = { AWS_CONFIG_FILE: "/fixture/aws/config", AWS_PROFILE: "homelab" };
+    const env = { ...aws, AWS_BEARER_TOKEN_BEDROCK: "stale-bearer" };
+    expect(stripAiAuthBindings(env)).toEqual({});
+    expect(stripAiAuthBindings(env, { keepAgentAws: true })).toEqual(aws);
+    const runtime = await prepareManagedAiRuntime(db, { companyId, agentId, responsibleUserId: owner, adapterType: "claude_local",
+      binding: { provider: "anthropic", method: "api_key", mode: "delegated", ...account }, config: { env } });
+    try {
+      expect(runtime.config.env).toMatchObject({ ...aws, AWS_BEARER_TOKEN_BEDROCK: "", AWS_SHARED_CREDENTIALS_FILE: "" });
+    } finally { await runtime.cleanup(); }
+  });
+
   it.each([
     { provider: "openrouter", envKey: "OPENROUTER_API_KEY", routed: false },
     { provider: "openrouter", envKey: "OPENROUTER_API_KEY", routed: true },

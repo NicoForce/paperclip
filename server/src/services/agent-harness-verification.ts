@@ -116,7 +116,7 @@ export function agentHarnessVerificationService(db: Db, manager: PluginWorkerMan
       binding = selected.binding;
       config = { ...config, ...selected.runtimeConfig };
     }
-    if (binding || usesCloudTrial) config = { ...config, env: stripAiAuthBindings(config.env) };
+    if (binding || usesCloudTrial) config = { ...config, env: stripAiAuthBindings(config.env, { keepAgentAws: true }) };
     config = (await secrets.resolveAdapterConfigForRuntime(agent.companyId, config, context, { adapterType: agent.adapterType })).config;
     let runner: Record<string, unknown> | null = providerApi ? { kind: "provider_api" } : { kind: "local", version: serverVersion };
     const environmentId = providerApi ? null : await tests.resolveAdapterTestEnvironmentId(agent.companyId, agent.defaultEnvironmentId, agent.adapterType === "paperclip_runner" && config.provider === "acpx" && config.acpxAgent === "copilot");
