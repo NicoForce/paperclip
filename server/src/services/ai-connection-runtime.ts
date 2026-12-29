@@ -93,7 +93,30 @@ export const AI_AUTH_ENV_KEYS = [
   "CLAUDE_CODE_USE_VERTEX",
   "CLAUDE_CODE_USE_FOUNDRY",
 ] as const;
-export function stripAiAuthBindings(env: unknown): Record<string, unknown> {
+// AWS settings for the agent's own tools. They are not the model credential.
+// AWS_BEARER_TOKEN_BEDROCK authenticates the model, so it is not in this list.
+const AGENT_AWS_ENV_KEYS: readonly string[] = [
+  "AWS_CONFIG_FILE", "AWS_SHARED_CREDENTIALS_FILE", "AWS_PROFILE", "AWS_DEFAULT_PROFILE",
+  "AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "AWS_SESSION_TOKEN",
+  "AWS_WEB_IDENTITY_TOKEN_FILE", "AWS_ROLE_ARN",
+  "AWS_CONTAINER_CREDENTIALS_RELATIVE_URI", "AWS_CONTAINER_CREDENTIALS_FULL_URI",
+];
+/** Names, paths and URIs. Output redaction must not treat them as secrets. */
+export const AGENT_AWS_NON_SECRET_ENV_KEYS: readonly string[] = AGENT_AWS_ENV_KEYS.filter(
+  (key) => !["AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "AWS_SESSION_TOKEN"].includes(key),
+);
+/** The non-empty AWS settings in an env map. Use it for the agent's own env only. */
+function agentAwsEnv(env: unknown): Record<string, unknown> {
+  const source = env && typeof env === "object" ? (env as Record<string, unknown>) : {};
+  return Object.fromEntries(
+    AGENT_AWS_ENV_KEYS.filter((key) => source[key]).map((key) => [key, source[key]]),
+  );
+}
+/** `keepAgentAws` applies to the agent's own env, not to project, routine or environment env. */
+export function stripAiAuthBindings(
+  env: unknown,
+  options: { keepAgentAws?: boolean } = {},
+): Record<string, unknown> {
   const result = {
     ...(env && typeof env === "object" ? (env as Record<string, unknown>) : {}),
   };
@@ -110,7 +133,7 @@ export function stripAiAuthBindings(env: unknown): Record<string, unknown> {
       ].includes(key)
     )
       delete result[key];
-  return result;
+  return options.keepAgentAws ? { ...result, ...agentAwsEnv(env) } : result;
 }
 export async function assertManagedAiProjectAuth(
   config: Record<string, unknown>,
@@ -346,6 +369,7 @@ export async function prepareManagedAiRuntime(
     const env: Record<string, unknown> = {
       ...stripAiAuthBindings(input.config.env),
       ...Object.fromEntries(AI_AUTH_ENV_KEYS.map((key) => [key, ""])),
+      ...agentAwsEnv(input.config.env),
       ...managedAiHomeEnvironment(home),
       ...(input.binding.provider === "github" ? { GH_TOKEN: "", GITHUB_TOKEN: "" } : {}),
     };
