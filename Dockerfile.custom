@@ -533,6 +533,12 @@ ARG OPENCODE_VERSION=latest
 # opencode-ai ships linux-x64 and a -baseline (no-AVX2) binary, ~205M each.
 # Drop the baseline on any CPU with AVX2; set true only if opencode crashes with SIGILL.
 ARG INCLUDE_GLOBAL_OPENCODE_BASELINE=true
+# ffmpeg + ImageMagick so agents can crop, resize, cut and convert images/video.
+ARG INSTALL_MEDIA_TOOLS=false
+RUN [ "${INSTALL_MEDIA_TOOLS}" = "true" ] || exit 0; \
+  apt-get update \
+  && apt-get install -y --no-install-recommends ffmpeg imagemagick \
+  && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 # Tool and OS layer BEFORE the app copy: it references nothing from /app, and
 # the app copy changes on every commit — ordered the other way around, this

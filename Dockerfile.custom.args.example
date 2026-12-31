@@ -35,3 +35,5 @@ TERRAFORM_MINOR=1.11
 KUBECTL_MINOR=1.37
 # Bump to force refresh of latest-tracking tools (devtools, global CLIs). Change value, rebuild.
 CLI_TOOLS_CACHE_EPOCH=1
+# ffmpeg + ImageMagick for agent image/video editing.
+INSTALL_MEDIA_TOOLS=true
